@@ -73,6 +73,11 @@ export default function OverviewPage({
         </button>
       </div>
 
+      <div className="overview-kpis" aria-label="Сводка по данным">
+        <div><span className="kpi-icon" aria-hidden="true">◈</span><p>Территории в справочнике<strong>{mapRows.length}</strong></p></div>
+        <div><span className="kpi-icon kpi-icon--green" aria-hidden="true">↗</span><p>Доступно прогнозов<strong>{mapRows.filter((item) => item.forecast && (item.forecast.history !== null || item.forecast.prediction !== null)).length}<small> из {mapRows.length}</small></strong></p></div>
+        <div><span className="kpi-icon" aria-hidden="true">◷</span><p>Прогнозный сезон<strong>{data.manifest.forecast_year}<small> год</small></strong></p></div>
+      </div>
       <div className="mobile-map-tabs" role="group" aria-label="Режим обзора">
         <button className="button secondary" type="button" aria-pressed={mobileView === "map"} onClick={() => setMobileView("map")}>Карта</button>
         <button className="button secondary" type="button" aria-pressed={mobileView === "list"} onClick={() => setMobileView("list")}>Список</button>

@@ -11,7 +11,7 @@ export default function AboutPage({ manifest }: { manifest: Manifest }) {
       </div>
 
       <div className="stack">
-        <section className="card">
+        <section className="card about-card">
           <h2>Источники данных</h2>
 
           <ul>
@@ -27,7 +27,7 @@ export default function AboutPage({ manifest }: { manifest: Manifest }) {
           </p>
         </section>
 
-        <section className="card">
+        <section className="card about-card">
           <h2>Правила отбора устойчивости</h2>
 
           <dl className="definition">
@@ -56,7 +56,7 @@ export default function AboutPage({ manifest }: { manifest: Manifest }) {
           </p>
         </section>
 
-        <section className="card">
+        <section className="card about-card">
           <h2>Резервный режим Lag-2</h2>
 
           <p>
@@ -67,7 +67,7 @@ export default function AboutPage({ manifest }: { manifest: Manifest }) {
           </p>
         </section>
 
-        <section className="card">
+        <section className="card about-card">
           <h2>Границы применимости</h2>
 
           <p>
@@ -78,7 +78,7 @@ export default function AboutPage({ manifest }: { manifest: Manifest }) {
           </p>
         </section>
 
-        <section className="card">
+        <section className="card about-card">
           <h2>Версия данных</h2>
 
           <dl className="definition">

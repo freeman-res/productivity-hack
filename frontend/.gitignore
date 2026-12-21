@@ -37,3 +37,4 @@ dist-ssr
 !package-lock.json
 !tsconfig*.json
 !public/data/*.json
+!public/maps/russia-regions.geojson

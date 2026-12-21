@@ -97,7 +97,7 @@ export default function CheckPage({
 
           <div className="metric-grid">
             {(["history", "prediction"] as const).map((key) => (
-              <div className="metric-panel" key={key}>
+              <div className={"metric-panel" + (m.history.mae !== null && m.prediction.mae !== null && m[key].mae! < m[key === "history" ? "prediction" : "history"].mae! ? " metric-panel--best" : "")} key={key}>
                 <h3>
                   {key === "history"
                     ? mode === "lag2"
@@ -105,6 +105,7 @@ export default function CheckPage({
                       : "История района"
                     : "Прогноз"}
                 </h3>
+                {m.history.mae !== null && m.prediction.mae !== null && m[key].mae! < m[key === "history" ? "prediction" : "history"].mae! && <span className="metric-badge">Меньше MAE</span>}
 
                 <dl>
                   <div>
