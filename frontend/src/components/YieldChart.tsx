@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { formatNumber } from "../utils/formatters";
 import { valid } from "../utils/metrics";
 import type { Forecast } from "../data/types";
@@ -17,7 +17,10 @@ export default function YieldChart({
 }) {
   const title = useId();
 
-  const rows = [2021, 2022, 2023, 2024, 2025].map((year) => ({
+  const [period, setPeriod] = useState(5);
+  const start = period ? 2026-period : Math.min(2021,...items.map(i=>i.year));
+  const years = Array.from({length:2027-start}, (_,i)=>start+i);
+  const rows = years.slice(0,-1).map((year) => ({
     year,
     value: items.find((r) => r.year === year)?.value ?? null,
   }));
@@ -30,7 +33,7 @@ export default function YieldChart({
 
   const max = Math.max(1, ...values) * 1.1;
 
-  const x = (year: number) => 56 + (year - 2021) * 112;
+  const x = (year: number) => 65 + (year - start) * 565 / rows.length;
   const y = (v: number) => 218 - (v / max) * 190;
 
   let connected = false;
@@ -49,6 +52,7 @@ export default function YieldChart({
   return (
     <div className="stack-small">
       <h3>Урожайность по годам</h3>
+      <div className="periods">{[5,10,0].map(n=><button key={n} aria-pressed={period===n} onClick={()=>setPeriod(n)}>{n ? n+" лет" : "Вся история"}</button>)}</div>
 
       <svg
         viewBox="0 0 690 258"
@@ -57,10 +61,10 @@ export default function YieldChart({
         aria-labelledby={title}
       >
         <title id={title}>
-          Фактическая урожайность 2021–2025 и прогнозы 2026, т/га
+          Фактическая урожайность {start}–2025 и прогнозы 2026, т/га
         </title>
 
-        <rect x="560" y="12" width="120" height="208" fill="#f0f5eb" />
+        <rect x={x(2025.5)} y="12" width={680-x(2025.5)} height="208" fill="#f0f5eb" />
 
         {[0, 0.25, 0.5, 0.75, 1].map((t) => (
           <g key={t}>
@@ -79,8 +83,8 @@ export default function YieldChart({
         ))}
 
         <line
-          x1="560"
-          x2="560"
+          x1={x(2025.5)}
+          x2={x(2025.5)}
           y1="12"
           y2="218"
           stroke="#617368"
@@ -89,6 +93,9 @@ export default function YieldChart({
 
         <path d={path} fill="none" stroke="#326b53" strokeWidth="3" />
 
+        {valid(forecast?.prediction) && valid(rows.at(-1)?.value) &&
+          <line x1={x(2025)} y1={y(rows.at(-1)!.value!)} x2={x(2026)} y2={y(forecast.prediction)}
+            stroke="#b1742b" strokeWidth="3" strokeDasharray="5 5" />}
         {rows.map(
           (r) =>
             valid(r.value) && (
@@ -98,7 +105,7 @@ export default function YieldChart({
                 cy={y(r.value)}
                 r="5"
                 fill="#326b53"
-              />
+              ><title>{r.year} · {formatNumber(r.value)} т/га</title></circle>
             ),
         )}
 
@@ -120,7 +127,7 @@ export default function YieldChart({
           />
         )}
 
-        {[2021, 2022, 2023, 2024, 2025, 2026].map((year) => (
+        {years.filter((year,i)=>year===2026 || (i % Math.ceil(rows.length/10) === 0 && (year<2025 || rows.length<=10))).map((year) => (
           <text
             key={year}
             x={x(year)}

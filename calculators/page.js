@@ -2,7 +2,12 @@ const $ = id => document.getElementById(id);
 const form = document.querySelector("form");
 const tabs = document.querySelectorAll("nav button");
 const url = new URLSearchParams(location.search);
+if (url.get("embedded") === "1" && parent !== window) {
+  document.querySelector("header").hidden = true;
+  new ResizeObserver(() => parent.postMessage({calculatorHeight: document.body.offsetHeight}, location.origin)).observe(document.body);
+}
 let tab = ["money", "range"].includes(url.get("calc")) ? url.get("calc") : "harvest";
+let facts = [];
 let request = 0, pending;
 const fmt = (v, unit="", digits=2) => v == null ? "—" :
   new Intl.NumberFormat("ru-RU", {minimumFractionDigits: digits, maximumFractionDigits: digits}).format(v) + (unit ? " " + unit : "");
@@ -66,11 +71,23 @@ function show(data) {
     metric("Попадания в 2024–2025 годах",b.check_n ? b.covered+" из "+b.check_n+" ("+fmt(100*b.covered/b.check_n,"%",1)+")" : "Нет проверки");
     $("explain").textContent = "Берём 80-й процентиль абсолютных ошибок этого метода по области для выбранной культуры и категории за 2016–2023 годы ("+b.calibration_n+" наблюдений). Вычитаем и прибавляем его к прогнозу, ограничивая минимум нулём. Гарантии попадания для конкретного района нет." + (e ? "" : " Чтобы увидеть прибыль, заполните цену и затраты.");
   }
+  $("params").textContent = "Расчёт от " + new Date().toLocaleString("ru-RU") +
+    " · Площадь " + input("area") + " га" + (e ? " · Цена " + input("price") + " ₽/т · Затраты " +
+    input("cost") + " ₽/га · Прочие расходы " + (input("extra") || "0") + " ₽" : "");
+  $("insight").textContent = "При урожайности " + fmt(f.prediction,"т/га") + " и площади " + fmt(data.area_ha,"га") +
+    " ожидаемый сбор составит " + fmt(h.tons,"т") + "." +
+    (e && e.break_even_yield != null ? " Чтобы покрыть расходы, нужно собрать " + fmt(e.break_even_yield,"т/га") + "." : "") +
+    (b ? " Для планирования учтите возможный разброс сбора от " + fmt(b.scenarios[0].tons) + " до " + fmt(b.scenarios[2].tons,"т") + "." : "");
+  renderReport(data);
   $("provenance").textContent = "Метод "+f.model+" · История за "+(f.history_n ?? "—")+" из 3 лет · Расчёты выполнены до округления.";
+  $("status").hidden = true;
+  $("result").classList.remove("pending");
+  $("result").removeAttribute("aria-busy");
   $("result").hidden = false;
   $("print").disabled = false;
 }
 function error(message) {
+  $("status").hidden = true;
   $("result").hidden = true;
   $("print").disabled = true;
   $("error").textContent = message;
@@ -93,15 +110,27 @@ async function calculate(version) {
   }
 }
 function refresh() {
+  for (const id of ["area","price","cost"]) {
+    const slider = $(id+"Slider");
+    const v = Number(input(id).replace(",","."));
+    slider.max = Math.max(Number(slider.defaultMax), Number.isFinite(v) ? v : 0);
+    slider.value = String(v || 0);
+  }
+  $("report").replaceChildren();
+  $("status").textContent = "Выполняем расчёт…";
+  $("status").hidden = !$("result").hidden;
   const version = ++request;
   clearTimeout(pending);
   $("print").disabled = true;
-  $("result").hidden = $("error").hidden = true;
+  $("error").hidden = true;
+  $("result").classList.add("pending");
+  $("result").setAttribute("aria-busy","true");
   for (const b of tabs) b.setAttribute("aria-pressed",String(tab === b.dataset.tab));
   $("fin").hidden = tab === "harvest";
   const p = new URLSearchParams();
   for (const id of ["district","category","crop"]) p.set(id,$(id).value);
   $("back").href = "/?"+p;
+  if (parent !== window) p.set("embedded","1");
   p.set("calc",tab);
   history.replaceState(null,"","?"+p);
   pending = setTimeout(()=>calculate(version),140);
@@ -113,6 +142,13 @@ async function start() {
     if (!response.ok) throw Error("Не удалось загрузить данные");
     return response.json();
   }));
+  try {
+    const response = await fetch("/data/actuals.json");
+    if (response.ok) {
+      const loaded = await response.json();
+      if (Array.isArray(loaded)) facts = loaded;
+    }
+  } catch { /* The forecast and calculations remain available without chart data. */ }
   if (!places.length) throw Error("Нужен завершённый запуск Серии IV. Выберите папку через --run.");
   for (const p of places) $("district").add(new Option(p.name,p.id));
   const suggested = {district:"70504000",crop:"wheat",category:"all"};
@@ -126,7 +162,15 @@ async function start() {
   $("status").hidden = true;
   $("app").hidden = false;
   for (const b of tabs) b.onclick = ()=>{tab=b.dataset.tab; refresh()};
-  form.oninput = refresh;
+  for (const id of ["area","price","cost"]) {
+    const slider = $(id+"Slider");
+    slider.defaultMax = slider.max;
+    slider.oninput = () => { $(id).value = slider.value; };
+  }
+  form.oninput = event => {
+    if (["price","cost","priceSlider","costSlider"].includes(event.target.id)) $("exampleNote").hidden=true;
+    refresh();
+  };
   form.onsubmit = e=>{e.preventDefault();refresh()};
   form.onreset = ()=>setTimeout(()=>{$("exampleNote").hidden=true;refresh()},0);
   $("print").onclick = ()=>window.print();
@@ -138,3 +182,47 @@ async function start() {
   refresh();
 }
 start().catch(e=>{$("status").textContent=e.message});
+
+// The print view uses the same server response as the visible calculation.
+function renderReport({forecast:f, harvest:h, economics:e, interval:b}) {
+  const report = $("report");
+  report.replaceChildren(el("div","АГРОАНАЛИТИКА     /     ТУЛЬСКАЯ ОБЛАСТЬ     /     "+f.year),
+    el("h1",label("district")), el("h2",label("crop")+" · "+label("category")),
+    el("p",$("params").textContent),el("strong",$("insight").textContent));
+  if (e && !$("exampleNote").hidden) report.append(el("p","Цена и затраты взяты из учебного примера."));
+  report.append(el("h3","Урожайность по годам, т/га"));
+  const yearly = facts.filter(a=>a.id===f.id && a.crop===f.crop && a.category===f.category);
+  const bars = el("div","");
+  bars.className = "bars";
+  const values = Array.from({length:6},(_,i)=>i===5 ? f.prediction : yearly.find(a=>a.year===f.year-5+i)?.actual);
+  const max = Math.max(1,...values.filter(Number.isFinite));
+  values.forEach((v,i)=>{
+    const col = el("div",""), bar = el("i","");
+    bar.style.height = (v == null ? 0 : 78*v/max)+"px";
+    col.append(el("b",fmt(v)), bar, el("span",String(f.year-5+i)+(i===5 ? " · прогноз" : "")));
+    bars.append(col);
+  });
+  report.append(bars);
+  const table = el("table","");
+  function line(...cols) {
+    const row = table.insertRow();
+    cols.forEach((v,i)=>row.append(el(i ? "td":"th",v)));
+  }
+  if (b) {
+    report.append(el("h3","Сценарии урожая"));
+    line("Сценарий","Урожайность, т/га","Сбор, т",...(e?["Прибыль, ₽"]:[]));
+    b.scenarios.forEach((s,i)=>line(["Нижний","Базовый","Верхний"][i],fmt(s.yield_t_ha),fmt(s.tons),...(e?[fmt(s.profit)]:[])));
+  } else {
+    line("Прогноз",fmt(f.prediction,"т/га"),fmt(h.tons,"т"));
+    line("По истории",fmt(f.history,"т/га"),fmt(h.history_tons,"т"));
+  }
+  report.append(table);
+  if(e) {
+    report.append(el("h3","Экономика хозяйства"),el("p","Выручка "+rub(e.revenue)+" · Расходы "+rub(e.total_cost)+" · Прибыль "+rub(e.profit)),
+      el("p","Рентабельность затрат "+fmt(e.roi_pct,"%")+" · Цена безубыточности "+fmt(e.break_even_price,"₽/т")));
+  }
+  report.append(el("h3","Как читать результат"),
+    el("p","Метод "+f.model+". По истории района — "+fmt(f.history,"т/га")+". Прогноз отражает среднюю урожайность муниципалитета. На отдельном поле результат может отличаться."),
+    el("p",b ? "Границы основаны на 80-м процентиле абсолютных ошибок по области за 2016–2023 годы. В 2024–2025 годах в диапазон попали "+b.covered+" из "+b.check_n+" наблюдений." : "Недостаточно данных для оценки диапазона."),
+    el("footer",$("run").textContent));
+}

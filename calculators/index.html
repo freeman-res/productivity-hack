@@ -14,7 +14,7 @@
   <span>Тульская область <b> / </b> 2026</span>
 </div></header>
 <main class="wrap">
-  <div class="title"><h1>Планирование урожая</h1><button id="print" disabled>Печать / PDF</button></div>
+  <div class="title"><h1>Планирование урожая</h1><button id="print" disabled>Отчёт / PDF</button></div>
   <p id="status" role="status">Загружаем прогнозы…</p>
   <div id="app" hidden>
     <nav aria-label="Калькуляторы">
@@ -29,9 +29,13 @@
         <label>Культура<select id="crop"><option value="wheat">Яровая пшеница</option><option value="potato">Картофель</option></select></label>
         <label>Категория хозяйств<select id="category"><option value="all">Все хозяйства</option><option value="org">Сельхозорганизации</option><option value="farm">КФХ и ИП</option></select></label>
         <label>Уборочная площадь, га<input id="area" inputmode="decimal" value="1000" autocomplete="off"></label>
+        <input id="areaSlider" type="range" min="1" max="5000" step="1" aria-label="Изменить площадь, га">
         <div id="fin" hidden>
+          <p>Меняйте цену и затраты ползунками или введите точные значения.</p>
           <label>Цена реализации, ₽/т<input id="price" inputmode="decimal" placeholder="Например, 15 000" autocomplete="off"></label>
+          <input id="priceSlider" type="range" min="0" max="100000" step="100" aria-label="Изменить цену, ₽/т">
           <label>Затраты, ₽/га<input id="cost" inputmode="decimal" placeholder="Например, 40 000" autocomplete="off"></label>
+          <input id="costSlider" type="range" min="0" max="200000" step="100" aria-label="Изменить затраты, ₽/га">
           <label>Прочие расходы на всю площадь, ₽<input id="extra" inputmode="decimal" value="0" autocomplete="off"></label>
           <button type="button" class="text" id="example">Подставить учебный пример</button>
           <p id="exampleNote" hidden>Введены условные цена и затраты. Замените их своими значениями.</p>
@@ -51,14 +55,17 @@
             </svg>
             <div id="heroLabel"></div><strong id="headline"></strong><p id="context"></p>
           </div>
+          <p id="insight"></p>
           <div class="card details"><h2 id="subtitle"></h2><dl id="values"></dl>
             <div id="scenarios" hidden></div>
             <p id="explain"></p>
           </div>
+          <p id="params"></p>
           <p id="provenance"></p>
         </div>
       </section>
     </div>
+    <article id="report"></article>
     <footer id="run"></footer>
   </div>
 </main>

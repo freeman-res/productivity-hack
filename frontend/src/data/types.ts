@@ -27,7 +27,6 @@ export interface Forecast {
   history: number | null;
   prediction: number | null;
   history_n: number | null;
-  lag2_history?: number | null;
   weather_n: number | null;
 }
 

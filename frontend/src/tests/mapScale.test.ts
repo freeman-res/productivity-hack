@@ -24,3 +24,8 @@ describe("шкала и группировка карты", () => {
     expect(group[0]).toHaveLength(2);
   });
 });
+it("отделяет шкалу факта от прогноза", () => {
+  const past = [{...rows[0], actual: null}, {...rows[1], actual: 7}];
+  expect(mapDomain(past, "actual")).toEqual([7,7]);
+  expect(mapValue(past[0], "actual")).toBeNull();
+});

@@ -27,6 +27,19 @@ def serve(data, browser=True, *, path=None, open_calculators=False):
     for filename in ("index.html", "page.js", "style.css", "entry.js"):
         cache["/calculators/" + filename] = (ROOT / "calculators" / filename).read_bytes()
     cache["/calculators/"] = cache["/calculators"] = cache["/calculators/index.html"]
+    # Render the optional model comparison into the page without changing the five JSON tables.
+    if path and (path / "metrics.csv").is_file():
+        import csv
+        from html import escape
+        with (path / "metrics.csv").open(encoding="utf-8-sig", newline="") as stream:
+            scores = [
+                {k: row[k] for k in ("category", "crop", "year", "model", "MAE", "WAPE_pct", "n", "selected")}
+                for row in csv.DictReader(stream)
+                if row["stage"] == "test" and row["area"] == "Tula"
+                and row["model"] in ("history3", "direct_winter", "delta_winter")
+            ]
+        tag = '<meta name="regional-scores" content="' + escape(json.dumps(scores)) + '">'
+        cache["/index.html"] = cache["/index.html"].replace(b"</head>", tag.encode() + b"</head>")
     cache["/"] = cache["/index.html"]
     if data:
         cache.update(
@@ -65,6 +78,8 @@ def serve(data, browser=True, *, path=None, open_calculators=False):
                 return self.reply(400, {"error": "Проверьте формат JSON"})
             except ValueError as exc:
                 return self.reply(422, {"error": str(exc)})
+            except (OSError, KeyError, ArithmeticError):
+                return self.reply(503, {"error": "Данные расчёта недоступны. Проверьте комплект прогнозов."})
             self.reply(200, result)
 
         def do_GET(self):
@@ -79,6 +94,7 @@ def serve(data, browser=True, *, path=None, open_calculators=False):
                     "css": "text/css",
                     "svg": "image/svg+xml",
                     "json": "application/json",
+                    "geojson": "application/geo+json",
                 }.get(path.split(".")[-1], "text/html")
                 + "; charset=utf-8",
             )
@@ -100,6 +116,22 @@ def serve(data, browser=True, *, path=None, open_calculators=False):
             pass
 
 
+def bundled():
+    folder = ROOT / "frontend/dist/data"
+    snapshot = ROOT / "backend/snapshot"
+    names = ("manifest", "places", "forecast", "actuals", "check")
+    data = {name: json.loads((folder / f"{name}.json").read_text(encoding="utf-8")) for name in names}
+    meta = data["manifest"]
+    if not meta.get("run_id") or not data["forecast"]:
+        raise ValueError("Нет готовых прогнозов. Соберите данные или укажите --run.")
+    if (snapshot / "run_id.txt").read_text(encoding="utf-8").strip() != meta["run_id"]:
+        raise ValueError("Версии прогноза и данных проверки не совпадают. Пересоберите сайт.")
+    for name in names[1:]:
+        if len(data[name]) != meta["counts"][name]:
+            raise ValueError(f"Неполная таблица {name}. Пересоберите сайт.")
+    return data, snapshot
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
@@ -107,15 +139,22 @@ if __name__ == "__main__":
     mode.add_argument("--extra", action="store_true", help="Последний полный эксперимент с GHCN-Daily")
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--calculators", action="store_true", help="Открыть расчёты хозяйства")
+    mode.add_argument("--bundled", action="store_true", help="Открыть встроенные результаты")
     mode.add_argument("--demo", action="store_true")
     args = parser.parse_args()
-    path = None if args.demo else latest(args.run, extra=args.extra)
+    path = None if args.demo or args.bundled else latest(args.run, extra=args.extra)
     if args.extra and path is None:
         raise SystemExit(r"Сначала завершите обучение через scripts\train_weather_extra.cmd")
     if path:
         print("Серия IV", path)
         data = build(path)
         print(data["manifest"]["counts"])
+    elif not args.demo:
+        try:
+            data, path = bundled()
+        except (OSError, ValueError, KeyError) as exc:
+            raise SystemExit(f"Не удалось открыть встроенные данные. {exc}")
+        print("Серия IV", data["manifest"]["run_id"], data["manifest"]["counts"])
     else:
         print("Демо с синтетическими данными")
         data = None

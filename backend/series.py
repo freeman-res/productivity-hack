@@ -126,14 +126,13 @@ def build(path):
         ):
             raise ValueError(f"Расхождение с summary.csv для {group}/{crop}")
         check.extend(subset)
-        codes = {
-            r["id"] for r in forecast if r["category"] == group and r["crop"] == crop
-        }
         for r in pq.read_table(
-            loc / "history.parquet", filters=[("year", ">=", 2021)]
+            loc / "history.parquet", filters=[("year", ">=", 2007), ("year", "<=", 2025)]
         ).to_pylist():
-            if str(r["oktmo_stable"]) in codes and int(r["year"]) <= 2025:
+            if int(r["year"]) <= 2025:
                 actuals.append(dict(**key(r), actual=number(r["yield_t_ha"])))
+    # A territory may have past observations even when this particular task has no forecast.
+    actuals = [r for r in actuals if r["id"] in places]
     for table in (actuals, forecast, check):
         if len({(r["id"], r["crop"], r["category"], r["year"]) for r in table}) != len(
             table

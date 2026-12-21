@@ -4,6 +4,7 @@ import Layout from "./components/Layout";
 
 import { loadData } from "./data/loadData";
 import { demoData } from "./data/demo";
+import { regionalRows } from "./utils/regional";
 import { rowsFor, sortRows } from "./data/selectors";
 
 import type { SortKey, DistrictRow } from "./data/selectors";
@@ -54,7 +55,9 @@ function initial() {
           ? ("farm" as const)
           : ("all" as const),
 
+    year: Number(p.get("year")) || 2026,
     selected: p.get("district"),
+    checkDistrict: p.get("check_district"),
 
     ids: [
       ...new Set((p.get("compare") ?? "").split(",").filter(Boolean)),
@@ -63,7 +66,7 @@ function initial() {
     demo: p.get("demo") === "1",
     period: p.get("period") === "2024" ? ("2024" as const) : p.get("period") === "2025" ? ("2025" as const) : ("both" as const),
     mode: p.get("mode") === "lag2" ? ("lag2" as const) : ("normal" as const),
-    metric: p.get("metric") === "prediction" ? ("prediction" as const) : p.get("metric") === "difference" ? ("difference" as const) : ("history" as const),
+    metric: (["history","difference","change","spread","error"].includes(p.get("metric") ?? "") ? p.get("metric") : "prediction") as MapMetric,
   };
 }
 
@@ -74,6 +77,7 @@ export default function App() {
   const [crop, setCrop] = useState<Crop>(start.crop);
   const [category, setCategory] = useState<Category>(start.category);
 
+  const [year, setYear] = useState(start.year);
   const [selected, setSelected] = useState<string | null>(start.selected);
 
   const [ids, setIds] = useState<string[]>(start.ids);
@@ -81,6 +85,7 @@ export default function App() {
 
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("name");
+  const [descending, setDescending] = useState(false);
 
   const [period, setPeriod] = useState<Period>(start.period);
   const [mode, setMode] = useState<Mode>(start.mode);
@@ -89,6 +94,7 @@ export default function App() {
   const restoring = useRef(false);
 
   const [checkQuery, setCheckQuery] = useState("");
+  const [checkDistrict, setCheckDistrict] = useState<string | null>(start.checkDistrict);
   const [checkSort, setCheckSort] = useState("year");
 
   const [message, setMessage] = useState("");
@@ -96,6 +102,18 @@ export default function App() {
   const [real, setReal] = useState<DataBundle | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    function resize(event: MessageEvent) {
+      const frame = document.querySelector<HTMLIFrameElement>(".calculators-frame");
+      if (frame && event.origin === location.origin && event.source === frame.contentWindow &&
+          Number.isFinite(event.data?.calculatorHeight)) {
+        frame.style.height = Math.max(480, event.data.calculatorHeight + 8) + "px";
+      }
+    }
+    window.addEventListener("message", resize);
+    return () => window.removeEventListener("message", resize);
+  }, []);
 
   // Загрузка локальных JSON-файлов
   useEffect(() => {
@@ -122,6 +140,7 @@ export default function App() {
   // Сохранение состояния приложения в URL
   useEffect(() => {
     const p = new URLSearchParams({
+      year: String(year),
       tab: section,
       crop,
       category,
@@ -131,6 +150,7 @@ export default function App() {
     });
 
     if (selected) p.set("district", selected);
+    if (checkDistrict) p.set("check_district", checkDistrict);
     if (ids.length) p.set("compare", ids.join(","));
     if (isDemo) p.set("demo", "1");
 
@@ -143,15 +163,16 @@ export default function App() {
       history.pushState(null, "", url);
     }
     historyReady.current = true;
-  }, [section, crop, category, selected, ids, isDemo, period, mode, metric]);
+  }, [year, section, crop, category, selected, checkDistrict, ids, isDemo, period, mode, metric]);
 
   useEffect(() => {
     function restore() {
       const next = initial();
       restoring.current = true;
-      setSection(next.section); setCrop(next.crop); setCategory(next.category);
+      setYear(next.year); setSection(next.section); setCrop(next.crop); setCategory(next.category);
       setSelected(next.selected); setIds(next.ids); setDemo(next.demo);
       setPeriod(next.period); setMode(next.mode); setMetric(next.metric);
+      setCheckDistrict(next.checkDistrict);
     }
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
@@ -162,7 +183,11 @@ export default function App() {
 
   const all = data ? rowsFor(data, scope) : [];
 
-  const overview = sortRows(all, sort, sort !== "name", query);
+  const years = [...new Set([2026, ...(data?.actuals.map(a => a.year) ?? [])])].sort((a,b) => b-a);
+  const season = years.includes(year) ? year : 2026;
+  const historical = section === "overview" && season !== 2026;
+  const mapRows = data && section === "overview" ? regionalRows(all, data, scope, season) : all;
+  const overview = sortRows(mapRows, sort, descending, query);
 
   const compared = ids
     .map((id) => all.find((r) => r.place.id === id))
@@ -183,16 +208,19 @@ export default function App() {
   const activeMode = lagAvailable ? mode : "normal";
 
   const detail = checkRows
-    .filter((r) => valid(r.actual) && matchesSearch(r.name, checkQuery))
+    .filter((r) => valid(r.actual) && (!checkDistrict || r.id === checkDistrict) && matchesSearch(r.name, checkQuery))
     .sort((a, b) => {
       if (checkSort === "name") {
         return a.name.localeCompare(b.name, "ru") || a.year - b.year;
       }
 
-      if (checkSort === "error") {
+      if (checkSort === "error-prediction" || checkSort === "error-history") {
+        const value = (row: typeof a) => absoluteError(
+          checkSort === "error-history" ? historyValue(row, activeMode) : row.prediction,
+          row.actual,
+        );
         return (
-          (absoluteError(b.prediction, b.actual) ?? -1) -
-          (absoluteError(a.prediction, a.actual) ?? -1)
+          (value(b) ?? -1) - (value(a) ?? -1)
         );
       }
 
@@ -232,10 +260,13 @@ export default function App() {
     setIds([]);
     setQuery("");
     setSort("name");
+    setDescending(false);
     setPeriod("both");
     setMode("normal");
-    setMetric("history");
+    setMetric("prediction");
+    setYear(2026);
     setCheckQuery("");
+    setCheckDistrict(null);
     setCheckSort("year");
     setMessage("");
     setSection("overview");
@@ -258,6 +289,7 @@ export default function App() {
       Режим: exportMode,
       model,
       run_id: data.manifest.run_id,
+      "Дата расчёта": data.manifest.run_id?.match(/^(\d{4})(\d{2})(\d{2})/)?.slice(1).reverse().join(".") ?? data.manifest.generated_at,
     });
 
     const common = [
@@ -268,6 +300,7 @@ export default function App() {
       "Режим",
       "model",
       "run_id",
+      "Дата расчёта",
       "Муниципалитет",
       "История, т/га",
       "Прогноз, т/га",
@@ -275,7 +308,11 @@ export default function App() {
 
     const prefix = isDemo ? "demo_" : "";
 
-    if (section === "check") {
+    if (historical) {
+      downloadCsv(prefix + `tula_${crop}_${category}_${season}_actual.csv`,
+        ["oktmo_stable", "Категория", "Культура", "Год", "Дата расчёта", "Муниципалитет", "Факт, т/га"],
+        overview.map(r => ({ ...meta(r.place.id, season, null, "normal"), Муниципалитет: r.place.name, "Факт, т/га": r.actual })));
+    } else if (section === "check") {
       const rows = detail.map((r) => ({
         ...meta(r.id, r.year, r.model, activeMode),
 
@@ -354,7 +391,13 @@ export default function App() {
         setMessage("");
       }}
     >
-      <div className="toolbar global-toolbar">
+      {section !== "calculators" && data && <div className="print-heading">Тульская область · {cropLabels[crop]} · {categoryLabels[category]} · {section === "check" ? (period === "both" ? "2024–2025" : period) : section === "overview" ? season : "2026"} · {new Date().toLocaleDateString("ru-RU")}</div>}
+      {section !== "calculators" && <div className="toolbar global-toolbar">
+        {section === "overview" && <label className="control-label">Год
+          <select aria-label="Год" value={season} onChange={e => { setYear(Number(e.target.value)); setSort("name"); setDescending(false); }}>
+            {years.map(y => <option key={y} value={y}>{y} · {y === 2026 ? "прогноз" : "факт"}</option>)}
+          </select>
+        </label>}
         <label className="control-label">
           Культура
           <select
@@ -387,7 +430,8 @@ export default function App() {
           Сбросить
         </button>
 
-        <button
+        {data && <button className="button secondary" onClick={() => window.print()}>Печать / PDF</button>}
+        {(isDemo || !real?.forecast.length) && <button
           className="button secondary demo-switch"
           onClick={() => {
             setDemo(!isDemo);
@@ -397,8 +441,8 @@ export default function App() {
           }}
         >
           {isDemo ? "Вернуться к реальным данным" : "Открыть демо"}
-        </button>
-      </div>
+        </button>}
+      </div>}
 
       {isDemo && (
         <div className="notice demo-banner" role="status">
@@ -409,8 +453,7 @@ export default function App() {
 
       {!isDemo && real && !real.forecast.length && (
         <div className="notice">
-          Результаты серии IV не найдены. Проверьте папку runs_winter или
-          откройте демо.
+          Нет доступных прогнозов. Запустите сайт через start_demo.cmd или откройте демо.
         </div>
       )}
 
@@ -445,7 +488,8 @@ export default function App() {
           data={data}
           scope={scope}
           rows={overview}
-          mapRows={all}
+          mapRows={mapRows}
+          year={season}
           metric={metric}
           onMetric={setMetric}
           selected={selected}
@@ -453,10 +497,18 @@ export default function App() {
           query={query}
           onQuery={setQuery}
           sort={sort}
-          onSort={setSort}
+          descending={descending}
+          onSort={(value) => {
+            if (value === sort) setDescending((current) => !current);
+            else { setSort(value); setDescending(value !== "name"); }
+          }}
           onAdd={(id) => add(id, true)}
+          onAddDirect={(id) => add(id)}
+          onCalculate={() => setSection("calculators")}
           onCheck={() => {
             setCheckQuery("");
+            setCheckDistrict(selected);
+            setPeriod("both");
             setSection("check");
           }}
           onExport={exportData}
@@ -482,8 +534,13 @@ export default function App() {
 
       {data && section === "check" && (
         <CheckPage
+          scope={scope}
+          real={!isDemo}
           rows={checkRows}
           detail={detail}
+          selectedId={checkDistrict}
+          selectedName={data.places.find((place) => place.id === checkDistrict)?.name ?? null}
+          onClearDistrict={() => { setCheckDistrict(null); setCheckQuery(""); }}
           period={period}
           onPeriod={setPeriod}
           mode={activeMode}
@@ -497,7 +554,10 @@ export default function App() {
         />
       )}
 
-      {data && section === "about" && <AboutPage manifest={data.manifest} />}
+      {data && section === "about" && <AboutPage manifest={data.manifest} rows={data.check.filter(r => r.crop === crop && r.category === category)} />}
+      {data && section === "calculators" && (isDemo || !data.forecast.length ?
+        <p className="notice">Калькуляторам нужен реальный прогноз на 2026 год. Откройте обзор с подключёнными результатами обучения.</p> :
+        <iframe className="calculators-frame" title="Калькуляторы хозяйства" src={`/calculators/?crop=${crop}&category=${category}&district=${encodeURIComponent(selected ?? "")}&embedded=1`} />)}
     </Layout>
   );
 }

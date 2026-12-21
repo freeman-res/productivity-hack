@@ -65,7 +65,7 @@ class BridgeTest(unittest.TestCase):
             json.dumps(data, allow_nan=False)
             self.assertEqual(
                 data["manifest"]["counts"],
-                dict(places=1, forecast=6, actuals=30, check=12),
+                dict(places=1, forecast=6, actuals=114, check=12),
             )
             self.assertEqual(data["places"][0]["id"], "00123456")
             summary = pd.read_csv(path / "summary.csv")
