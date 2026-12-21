@@ -1,0 +1,226 @@
+import type { Check, Mode } from "../data/types";
+
+import {
+  calculateMetrics,
+  absoluteError,
+  historyValue,
+  valid,
+} from "../utils/metrics";
+
+import { formatNumber } from "../utils/formatters";
+import DistrictSearch from "../components/DistrictSearch";
+
+export type Period = "both" | "2024" | "2025";
+
+export default function CheckPage({
+  rows,
+  detail,
+  period,
+  onPeriod,
+  mode,
+  onMode,
+  lagAvailable,
+  query,
+  onQuery,
+  sort,
+  onSort,
+  onExport,
+}: {
+  rows: Check[];
+  detail: Check[];
+  period: Period;
+  onPeriod: (v: Period) => void;
+  mode: Mode;
+  onMode: (v: Mode) => void;
+  lagAvailable: boolean;
+  query: string;
+  onQuery: (v: string) => void;
+  sort: string;
+  onSort: (v: string) => void;
+  onExport: () => void;
+}) {
+  const m = calculateMetrics(rows, mode);
+
+  return (
+    <>
+      <div className="page-heading">
+        <div>
+          <h1>Проверка прогноза</h1>
+          <p>Ретроспективная проверка 2024–2025</p>
+        </div>
+
+        <button className="button secondary" onClick={onExport}>
+          Экспорт CSV
+        </button>
+      </div>
+
+      <div className="toolbar">
+        <label className="control-label">
+          Период
+          <select
+            value={period}
+            onChange={(e) => onPeriod(e.target.value as Period)}
+          >
+            <option value="both">2024–2025</option>
+            <option value="2024">2024</option>
+            <option value="2025">2025</option>
+          </select>
+        </label>
+
+        <label className="control-label">
+          Режим
+          <select value={mode} onChange={(e) => onMode(e.target.value as Mode)}>
+            <option value="normal">Основной</option>
+
+            <option value="lag2" disabled={!lagAvailable}>
+              Lag-2
+            </option>
+          </select>
+        </label>
+
+        {!lagAvailable && (
+          <p className="muted">Lag-2 недоступен: нет значений lag2_history.</p>
+        )}
+        {mode === "lag2" && (
+          <p className="notice">В этом представлении история Lag-2 сопоставляется с прогнозом из обычного режима. Резервный прогноз модели не пересчитывается; контракт данных Lag-2 требует подтверждения.</p>
+        )}
+      </div>
+
+      <div className="stack">
+        <section className="card">
+          <h2>Результаты по Тульской области</h2>
+
+          <p className="muted">
+            Чем меньше ошибка, тем лучше. Оба метода рассчитаны на общих
+            наблюдениях.
+          </p>
+
+          <div className="metric-grid">
+            {(["history", "prediction"] as const).map((key) => (
+              <div className="metric-panel" key={key}>
+                <h3>
+                  {key === "history"
+                    ? mode === "lag2"
+                      ? "История Lag-2"
+                      : "История района"
+                    : "Прогноз"}
+                </h3>
+
+                <dl>
+                  <div>
+                    <dt>MAE, т/га</dt>
+                    <dd>{formatNumber(m[key].mae, 3)}</dd>
+                  </div>
+
+                  <div>
+                    <dt>WAPE, %</dt>
+                    <dd>{formatNumber(m[key].wape)}</dd>
+                  </div>
+
+                  <div>
+                    <dt>area_MAE, т/га</dt>
+                    <dd>{formatNumber(m[key].areaMAE, 3)}</dd>
+                  </div>
+
+                  <div>
+                    <dt>Наблюдений</dt>
+                    <dd>{m[key].count}</dd>
+                  </div>
+                </dl>
+
+                <p className="muted">
+                  С положительной площадью: {m[key].areaCount}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <p>
+            Исключено без факта: {m.excludedActual}. Без пары прогнозов:{" "}
+            {m.excludedPrediction}.
+          </p>
+        </section>
+
+        <section className="card">
+          <h2>Детализация по муниципалитетам</h2>
+
+          <div className="toolbar">
+            <DistrictSearch value={query} onChange={onQuery} />
+
+            <label className="control-label">
+              Сортировка
+              <select value={sort} onChange={(e) => onSort(e.target.value)}>
+                <option value="year">Год, название</option>
+                <option value="name">Название, год</option>
+                <option value="error">Ошибка прогноза (убывание)</option>
+              </select>
+            </label>
+          </div>
+
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  {[
+                    "Год",
+                    "Муниципалитет",
+                    "Факт, т/га",
+                    "История, т/га",
+                    "Прогноз, т/га",
+                    "Ошибка истории, т/га",
+                    "Ошибка прогноза, т/га",
+                  ].map((h) => (
+                    <th key={h}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+
+              <tbody>
+                {detail
+                  .filter((r) => valid(r.actual))
+                  .map((r, i) => {
+                    const a = absoluteError(historyValue(r, mode), r.actual);
+
+                    const b = absoluteError(r.prediction, r.actual);
+
+                    return (
+                      <tr key={r.id + ":" + r.year + ":" + i}>
+                        <td>{r.year}</td>
+                        <th>{r.name}</th>
+
+                        <td>{formatNumber(r.actual)}</td>
+
+                        <td>{formatNumber(historyValue(r, mode))}</td>
+
+                        <td>{formatNumber(r.prediction)}</td>
+
+                        <td
+                          className={
+                            a !== null && b !== null && a < b ? "best" : ""
+                          }
+                        >
+                          {formatNumber(a)}
+                        </td>
+
+                        <td
+                          className={
+                            a !== null && b !== null && b < a ? "best" : ""
+                          }
+                        >
+                          {formatNumber(b)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
+
+          {!detail.length && (
+            <p className="empty">Нет наблюдений по выбранным параметрам.</p>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}
