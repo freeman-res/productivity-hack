@@ -566,3 +566,11 @@ code {
 .about-card { border-left:4px solid #b9cf9b; }
 .about-card h2 { display:flex; align-items:center; gap:10px; }
 .about-card h2::before { content:"◈"; display:grid; place-items:center; width:30px; height:30px; background:#edf3e7; border-radius:9px; color:#326b53; font-size:17px; flex:none; }
+.overview-table { min-width:650px; }
+.sort-button,.district-name { border:0; padding:4px; background:transparent; color:inherit; font:inherit; cursor:pointer; text-align:left; }
+.sort-button:hover,.district-name:hover { color:var(--color-primary); text-decoration:underline; }
+.district-name { font-weight:650; }
+.compare-add { font-size:12px; padding:6px 8px; white-space:nowrap; }
+.district-popup strong { color:#184c3a; font-size:16px; }
+.district-popup p { margin:8px 0 12px; }
+.district-popup .button { min-height:36px; }

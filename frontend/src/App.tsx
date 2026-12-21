@@ -55,6 +55,7 @@ function initial() {
           : ("all" as const),
 
     selected: p.get("district"),
+    checkDistrict: p.get("check_district"),
 
     ids: [
       ...new Set((p.get("compare") ?? "").split(",").filter(Boolean)),
@@ -81,6 +82,7 @@ export default function App() {
 
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("name");
+  const [descending, setDescending] = useState(false);
 
   const [period, setPeriod] = useState<Period>(start.period);
   const [mode, setMode] = useState<Mode>(start.mode);
@@ -89,6 +91,7 @@ export default function App() {
   const restoring = useRef(false);
 
   const [checkQuery, setCheckQuery] = useState("");
+  const [checkDistrict, setCheckDistrict] = useState<string | null>(start.checkDistrict);
   const [checkSort, setCheckSort] = useState("year");
 
   const [message, setMessage] = useState("");
@@ -131,6 +134,7 @@ export default function App() {
     });
 
     if (selected) p.set("district", selected);
+    if (checkDistrict) p.set("check_district", checkDistrict);
     if (ids.length) p.set("compare", ids.join(","));
     if (isDemo) p.set("demo", "1");
 
@@ -143,7 +147,7 @@ export default function App() {
       history.pushState(null, "", url);
     }
     historyReady.current = true;
-  }, [section, crop, category, selected, ids, isDemo, period, mode, metric]);
+  }, [section, crop, category, selected, checkDistrict, ids, isDemo, period, mode, metric]);
 
   useEffect(() => {
     function restore() {
@@ -152,6 +156,7 @@ export default function App() {
       setSection(next.section); setCrop(next.crop); setCategory(next.category);
       setSelected(next.selected); setIds(next.ids); setDemo(next.demo);
       setPeriod(next.period); setMode(next.mode); setMetric(next.metric);
+      setCheckDistrict(next.checkDistrict);
     }
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
@@ -162,7 +167,7 @@ export default function App() {
 
   const all = data ? rowsFor(data, scope) : [];
 
-  const overview = sortRows(all, sort, sort !== "name", query);
+  const overview = sortRows(all, sort, descending, query);
 
   const compared = ids
     .map((id) => all.find((r) => r.place.id === id))
@@ -183,16 +188,19 @@ export default function App() {
   const activeMode = lagAvailable ? mode : "normal";
 
   const detail = checkRows
-    .filter((r) => valid(r.actual) && matchesSearch(r.name, checkQuery))
+    .filter((r) => valid(r.actual) && (!checkDistrict || r.id === checkDistrict) && matchesSearch(r.name, checkQuery))
     .sort((a, b) => {
       if (checkSort === "name") {
         return a.name.localeCompare(b.name, "ru") || a.year - b.year;
       }
 
-      if (checkSort === "error") {
+      if (checkSort === "error-prediction" || checkSort === "error-history") {
+        const value = (row: typeof a) => absoluteError(
+          checkSort === "error-history" ? historyValue(row, activeMode) : row.prediction,
+          row.actual,
+        );
         return (
-          (absoluteError(b.prediction, b.actual) ?? -1) -
-          (absoluteError(a.prediction, a.actual) ?? -1)
+          (value(b) ?? -1) - (value(a) ?? -1)
         );
       }
 
@@ -232,10 +240,12 @@ export default function App() {
     setIds([]);
     setQuery("");
     setSort("name");
+    setDescending(false);
     setPeriod("both");
     setMode("normal");
     setMetric("history");
     setCheckQuery("");
+    setCheckDistrict(null);
     setCheckSort("year");
     setMessage("");
     setSection("overview");
@@ -453,10 +463,17 @@ export default function App() {
           query={query}
           onQuery={setQuery}
           sort={sort}
-          onSort={setSort}
+          descending={descending}
+          onSort={(value) => {
+            if (value === sort) setDescending((current) => !current);
+            else { setSort(value); setDescending(value !== "name"); }
+          }}
           onAdd={(id) => add(id, true)}
+          onAddDirect={(id) => add(id)}
           onCheck={() => {
             setCheckQuery("");
+            setCheckDistrict(selected);
+            setPeriod("both");
             setSection("check");
           }}
           onExport={exportData}
@@ -484,6 +501,9 @@ export default function App() {
         <CheckPage
           rows={checkRows}
           detail={detail}
+          selectedId={checkDistrict}
+          selectedName={data.places.find((place) => place.id === checkDistrict)?.name ?? null}
+          onClearDistrict={() => { setCheckDistrict(null); setCheckQuery(""); }}
           period={period}
           onPeriod={setPeriod}
           mode={activeMode}

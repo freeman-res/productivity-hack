@@ -88,8 +88,23 @@ export default function GeoMap({ rows, metric, scope, selected, query, onSelect,
       const tooltip = document.createElement("span");
       tooltip.textContent = label;
       marker.bindTooltip(tooltip, { direction: "top", offset: [0, -8] });
-      const activate = () => group.length > 1 ? onGroup(first.place.id) : onSelect(first.place.id);
-      marker.on("click", activate);
+      if (group.length === 1) {
+        const popup = document.createElement("div");
+        popup.className = "district-popup";
+        const title = document.createElement("strong");
+        title.textContent = first.place.name;
+        const info = document.createElement("p");
+        info.textContent = `История: ${formatNumber(first.forecast?.history)} · Прогноз: ${formatNumber(first.forecast?.prediction)} т/га`;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "button";
+        button.textContent = "Открыть карточку";
+        button.addEventListener("click", () => { marker.closePopup(); onSelect(first.place.id); });
+        popup.append(title, info, button);
+        marker.bindPopup(popup);
+      }
+      const activate = () => group.length > 1 ? onGroup(first.place.id) : marker.openPopup();
+      if (group.length > 1) marker.on("click", activate);
       const element = marker.getElement();
       if (element) {
         element.setAttribute("tabindex", "0");

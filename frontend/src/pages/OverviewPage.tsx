@@ -3,7 +3,8 @@ import type { DistrictRow, Scope, SortKey } from "../data/selectors";
 import type { MapMetric } from "../utils/mapScale";
 import { useState } from "react";
 
-import { formatNumber } from "../utils/formatters";
+import { formatNumber, formatSigned } from "../utils/formatters";
+import { difference } from "../utils/metrics";
 
 import DistrictSearch from "../components/DistrictSearch";
 import DistrictMap from "../components/DistrictMap";
@@ -21,8 +22,10 @@ export default function OverviewPage({
   query,
   onQuery,
   sort,
+  descending,
   onSort,
   onAdd,
+  onAddDirect,
   onCheck,
   onExport,
 }: {
@@ -37,8 +40,10 @@ export default function OverviewPage({
   query: string;
   onQuery: (s: string) => void;
   sort: SortKey;
+  descending: boolean;
   onSort: (s: SortKey) => void;
   onAdd: (id: string) => void;
+  onAddDirect: (id: string) => void;
   onCheck: () => void;
   onExport: () => void;
 }) {
@@ -88,7 +93,7 @@ export default function OverviewPage({
         </div>
 
         <div className={mobileView === "list" || row ? "overview-list" : "overview-list mobile-hidden"}>
-        {row ? (
+        {row && (
           <DistrictDetails
             row={row}
             actuals={data.actuals.filter(
@@ -101,49 +106,31 @@ export default function OverviewPage({
             onAdd={() => onAdd(row.place.id)}
             onCheck={onCheck}
           />
-        ) : (
-          <section className="card">
+        )}
+          <section className="card" hidden={!!row}>
             <h2>Муниципалитеты · {rows.length}</h2>
 
             <DistrictSearch value={query} onChange={onQuery} />
 
-            <label className="control-label">
-              Сортировка
-              <select
-                value={sort}
-                onChange={(e) => onSort(e.target.value as SortKey)}
-              >
-                <option value="name">По названию (А–Я)</option>
-                <option value="prediction">По прогнозу (убывание)</option>
-                <option value="history">По истории (убывание)</option>
-                <option value="difference">По разнице (убывание)</option>
-                <option value="actual">По факту 2025 (убывание)</option>
-              </select>
-            </label>
-
-            <div className="district-list-list">
-              {rows.length ? (
-                rows.map((r) => (
-                  <button
-                    className="district-row"
-                    key={r.place.id}
-                    onClick={() => onSelect(r.place.id)}
-                  >
-                    <span>{r.place.name}</span>
-
-                    <strong>
-                      {formatNumber(r.forecast?.prediction)} <small>т/га</small>
-                    </strong>
-
-                    <span aria-hidden="true">›</span>
-                  </button>
-                ))
-              ) : (
-                <p className="empty">Нет подходящих муниципалитетов</p>
-              )}
+            <div className="district-list-list table-scroll" tabIndex={0} aria-label="Таблица муниципалитетов">
+              {rows.length ? <table className="overview-table">
+                <thead><tr>
+                  {([["name", "Муниципалитет"], ["history", "История, т/га"], ["prediction", "Прогноз, т/га"], ["difference", "Разница, т/га"]] as const).map(([key, label]) =>
+                    <th key={key} scope="col" aria-sort={sort === key ? (descending ? "descending" : "ascending") : "none"}>
+                      <button type="button" className="sort-button" onClick={() => onSort(key)}>{label} <span aria-hidden="true">{sort === key ? (descending ? "↓" : "↑") : "↕"}</span></button>
+                    </th>)}
+                  <th scope="col">Действие</th>
+                </tr></thead>
+                <tbody>{rows.map((r) => <tr key={r.place.id}>
+                  <th scope="row"><button type="button" className="district-name" onClick={() => onSelect(r.place.id)}>{r.place.name}</button></th>
+                  <td>{formatNumber(r.forecast?.history)}</td>
+                  <td><strong>{formatNumber(r.forecast?.prediction)}</strong></td>
+                  <td>{formatSigned(difference(r.forecast?.prediction, r.forecast?.history))}</td>
+                  <td><button type="button" className="button secondary compare-add" onClick={() => onAddDirect(r.place.id)} aria-label={`В сравнение: ${r.place.name}`}>В сравнение</button></td>
+                </tr>)}</tbody>
+              </table> : <p className="empty">Ничего не найдено. {query && <button type="button" className="button secondary" onClick={() => onQuery("")}>Очистить поиск</button>}</p>}
             </div>
           </section>
-        )}
         </div>
       </div>
     </>

@@ -9,12 +9,16 @@ import {
 
 import { formatNumber } from "../utils/formatters";
 import DistrictSearch from "../components/DistrictSearch";
+import CheckChart from "../components/CheckChart";
 
 export type Period = "both" | "2024" | "2025";
 
 export default function CheckPage({
   rows,
   detail,
+  selectedId,
+  selectedName,
+  onClearDistrict,
   period,
   onPeriod,
   mode,
@@ -28,6 +32,9 @@ export default function CheckPage({
 }: {
   rows: Check[];
   detail: Check[];
+  selectedId: string | null;
+  selectedName: string | null;
+  onClearDistrict: () => void;
   period: Period;
   onPeriod: (v: Period) => void;
   mode: Mode;
@@ -142,8 +149,11 @@ export default function CheckPage({
           </p>
         </section>
 
+        <CheckChart rows={detail.filter((row) => row.id === selectedId)} mode={mode} />
+
         <section className="card">
           <h2>Детализация по муниципалитетам</h2>
+          {selectedId && <p className="notice">Выбран район: {selectedName ?? selectedId}. Сводка выше относится ко всей области. <button className="button secondary" type="button" onClick={onClearDistrict}>Показать все районы</button></p>}
 
           <div className="toolbar">
             <DistrictSearch value={query} onChange={onQuery} />
@@ -153,7 +163,8 @@ export default function CheckPage({
               <select value={sort} onChange={(e) => onSort(e.target.value)}>
                 <option value="year">Год, название</option>
                 <option value="name">Название, год</option>
-                <option value="error">Ошибка прогноза (убывание)</option>
+                <option value="error-history">Ошибка истории (убывание)</option>
+                <option value="error-prediction">Ошибка прогноза (убывание)</option>
               </select>
             </label>
           </div>
@@ -170,6 +181,7 @@ export default function CheckPage({
                     "Прогноз, т/га",
                     "Ошибка истории, т/га",
                     "Ошибка прогноза, т/га",
+                    "Ближе к факту",
                   ].map((h) => (
                     <th key={h}>{h}</th>
                   ))}
@@ -183,6 +195,7 @@ export default function CheckPage({
                     const a = absoluteError(historyValue(r, mode), r.actual);
 
                     const b = absoluteError(r.prediction, r.actual);
+                    const tie = a !== null && b !== null && formatNumber(a) === formatNumber(b);
 
                     return (
                       <tr key={r.id + ":" + r.year + ":" + i}>
@@ -197,7 +210,7 @@ export default function CheckPage({
 
                         <td
                           className={
-                            a !== null && b !== null && a < b ? "best" : ""
+                            !tie && a !== null && b !== null && a < b ? "best" : ""
                           }
                         >
                           {formatNumber(a)}
@@ -205,11 +218,12 @@ export default function CheckPage({
 
                         <td
                           className={
-                            a !== null && b !== null && b < a ? "best" : ""
+                            !tie && a !== null && b !== null && b < a ? "best" : ""
                           }
                         >
                           {formatNumber(b)}
                         </td>
+                        <td>{a === null || b === null ? "Нет данных" : tie ? "Одинаково с указанной точностью" : a < b ? "История района" : "Прогноз"}</td>
                       </tr>
                     );
                   })}
