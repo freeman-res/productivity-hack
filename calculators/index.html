@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Калькуляторы хозяйства · Тульская область</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/calculators/style.css">
+  <script type="module" src="/calculators/page.js"></script>
+</head>
+<body>
+<header><div class="wrap head">
+  <a id="back" href="/">← К прогнозам</a>
+  <span>Тульская область <b> / </b> 2026</span>
+</div></header>
+<main class="wrap">
+  <div class="title"><h1>Планирование урожая</h1><button id="print" disabled>Печать / PDF</button></div>
+  <p id="status" role="status">Загружаем прогнозы…</p>
+  <div id="app" hidden>
+    <nav aria-label="Калькуляторы">
+      <button data-tab="harvest" aria-pressed="true"><span>01</span> Валовой сбор</button>
+      <button data-tab="money" aria-pressed="false"><span>02</span> Экономика</button>
+      <button data-tab="range" aria-pressed="false"><span>03</span> Диапазон</button>
+    </nav>
+    <div class="layout">
+      <form class="card inputs">
+        <div class="row"><h2>Параметры</h2><button class="text" type="reset">Сбросить</button></div>
+        <label>Муниципалитет<select id="district"></select></label>
+        <label>Культура<select id="crop"><option value="wheat">Яровая пшеница</option><option value="potato">Картофель</option></select></label>
+        <label>Категория хозяйств<select id="category"><option value="all">Все хозяйства</option><option value="org">Сельхозорганизации</option><option value="farm">КФХ и ИП</option></select></label>
+        <label>Уборочная площадь, га<input id="area" inputmode="decimal" value="1000" autocomplete="off"></label>
+        <div id="fin" hidden>
+          <label>Цена реализации, ₽/т<input id="price" inputmode="decimal" placeholder="Например, 15 000" autocomplete="off"></label>
+          <label>Затраты, ₽/га<input id="cost" inputmode="decimal" placeholder="Например, 40 000" autocomplete="off"></label>
+          <label>Прочие расходы на всю площадь, ₽<input id="extra" inputmode="decimal" value="0" autocomplete="off"></label>
+          <button type="button" class="text" id="example">Подставить учебный пример</button>
+          <p id="exampleNote" hidden>Введены условные цена и затраты. Замените их своими значениями.</p>
+        </div>
+        <p>Площадь вводится вручную. Исходный прогноз — средняя урожайность муниципалитета.</p>
+      </form>
+      <section aria-live="polite">
+        <p id="error" class="card" role="alert" hidden></p>
+        <div id="result" hidden>
+          <div class="hero">
+            <svg viewBox="0 0 300 180" aria-hidden="true">
+              <g fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="206" cy="68" r="34" fill="currentColor" stroke="none"/>
+                <path d="M0 94Q90 50 190 108M0 107Q95 60 175 114M0 122Q85 69 159 120M0 138Q80 82 141 128M0 156Q76 94 124 136M0 177Q73 107 109 146"/>
+                <path d="M50 180Q140 100 300 80M89 180Q160 111 300 88M130 180Q174 124 300 97M173 180Q200 134 300 109M214 180Q224 147 300 124M256 180Q258 158 300 140"/>
+              </g>
+            </svg>
+            <div id="heroLabel"></div><strong id="headline"></strong><p id="context"></p>
+          </div>
+          <div class="card details"><h2 id="subtitle"></h2><dl id="values"></dl>
+            <div id="scenarios" hidden></div>
+            <p id="explain"></p>
+          </div>
+          <p id="provenance"></p>
+        </div>
+      </section>
+    </div>
+    <footer id="run"></footer>
+  </div>
+</main>
+</body>
+</html>

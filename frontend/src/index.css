@@ -1,0 +1,64 @@
+:root {
+  /* Фирменная палитра */
+  --color-sidebar: #102d25;
+  --color-primary: #326b53;
+  --color-accent: #b9cf9b;
+  --color-background: #f5f5ef;
+  --color-surface: #ffffff;
+
+  /* Текст и границы */
+  --color-text: #243d32;
+  --color-text-muted: #617368;
+  --color-border: #dce3d8;
+
+  /* Цвета боковой навигации */
+  --color-sidebar-text: #dce8e0;
+  --color-sidebar-hover: #214638;
+
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 400;
+
+  color: var(--color-text);
+  background-color: var(--color-background);
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 3px;
+}

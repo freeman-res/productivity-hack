@@ -1,0 +1,12 @@
+-r ../backend/requirements.txt
+numpy
+pandas>=2.1
+scipy
+scikit-learn>=1.4
+joblib
+threadpoolctl
+shapely>=2
+pyshp
+requests
+xlrd
+openpyxl

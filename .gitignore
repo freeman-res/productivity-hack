@@ -23,3 +23,11 @@ runs*/
 *.geojson
 *.json
 *.sorting_partial
+
+!frontend/package*.json
+!frontend/tsconfig*.json
+!frontend/public/data/*.json
+
+!frontend/dist/
+!frontend/dist/data/*.json
+/datasets_transfer/
