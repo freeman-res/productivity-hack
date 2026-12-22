@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import DecisionCenter from "./pages/DecisionCenter";
 import Layout from "./components/Layout";
 
 import { loadData } from "./data/loadData";
@@ -391,8 +392,8 @@ export default function App() {
         setMessage("");
       }}
     >
-      {section !== "calculators" && data && <div className="print-heading">Тульская область · {cropLabels[crop]} · {categoryLabels[category]} · {section === "check" ? (period === "both" ? "2024–2025" : period) : section === "overview" ? season : "2026"} · {new Date().toLocaleDateString("ru-RU")}</div>}
-      {section !== "calculators" && <div className="toolbar global-toolbar">
+      {section !== "calculators" && section !== "decisions" && data && <div className="print-heading">Тульская область · {cropLabels[crop]} · {categoryLabels[category]} · {section === "check" ? (period === "both" ? "2024–2025" : period) : section === "overview" ? season : "2026"} · {new Date().toLocaleDateString("ru-RU")}</div>}
+      {section !== "calculators" && section !== "decisions" && <div className="toolbar global-toolbar">
         {section === "overview" && <label className="control-label">Год
           <select aria-label="Год" value={season} onChange={e => { setYear(Number(e.target.value)); setSort("name"); setDescending(false); }}>
             {years.map(y => <option key={y} value={y}>{y} · {y === 2026 ? "прогноз" : "факт"}</option>)}
@@ -483,6 +484,9 @@ export default function App() {
         </div>
       )}
 
+      {data && <div hidden={section !== "decisions"}>{isDemo
+        ? <p className="notice">Для подбора стратегии нужны реальные прогнозы. <button className="button" onClick={()=>{setDemo(false);setSelected(null);setIds([])}}>Выйти из демо</button></p>
+        : <DecisionCenter data={data} id={selected} category={category} onPlace={setSelected} onCategory={setCategory}/>}</div>}
       {data && section === "overview" && (
         <OverviewPage
           data={data}
