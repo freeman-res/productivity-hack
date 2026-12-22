@@ -24,7 +24,7 @@ function ForecastRange({ forecast }: { forecast: Forecast }) {
       if (controller.signal.aborted) return;
       if (!interval) return setMessage("Недостаточно наблюдений для оценки диапазона.");
       const [low,,high] = interval.scenarios;
-      setMessage(`Ориентировочный диапазон · ${formatNumber(low.yield_t_ha)}–${formatNumber(high.yield_t_ha)} т/га. По области в 2024–2025 годах в диапазон попали ${interval.covered} из ${interval.check_n} наблюдений. Это ориентир для муниципалитета.`);
+      setMessage(`Ориентировочный диапазон · ${formatNumber(low.yield_t_ha)}–${formatNumber(high.yield_t_ha)} т/га. По региону в 2024–2025 годах в диапазон попали ${interval.covered} из ${interval.check_n} наблюдений. Это ориентир для муниципалитета.`);
     }).catch(() => {
       if (!controller.signal.aborted) setMessage("Диапазон недоступен. Проверьте подключение к серверу расчётов.");
     });

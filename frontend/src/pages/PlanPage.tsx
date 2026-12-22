@@ -63,8 +63,7 @@ function input(label: string, value: string, set: (v: string) => void) {
   );
 }
 const number = (s: string) => Number(s.replace(",", "."));
-const key = "agro.plans.v1";
-function restore(): Saved[] {
+function restore(key: string): Saved[] {
   try {
     const a = JSON.parse(localStorage.getItem(key) ?? "[]");
     return Array.isArray(a)
@@ -131,7 +130,8 @@ export default function PlanPage({
     value?: Result;
     error?: string;
   }>();
-  const [plans, setPlans] = useState<Saved[]>(restore);
+  const key = "agro.plans.v1" + (data.manifest.region==="Тульская область" ? "" : "."+data.manifest.region);
+  const [plans, setPlans] = useState<Saved[]>(()=>restore(key));
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const result = response?.form === form ? response.value : undefined;

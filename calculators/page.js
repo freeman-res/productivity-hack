@@ -2,6 +2,8 @@ const $ = id => document.getElementById(id);
 const form = document.querySelector("form");
 const tabs = document.querySelectorAll("nav button");
 const url = new URLSearchParams(location.search);
+const region = url.get("region") || "TUL";
+let regionName = "";
 if (url.get("embedded") === "1" && parent !== window) {
   document.querySelector("header").hidden = true;
   new ResizeObserver(() => parent.postMessage({calculatorHeight: document.body.offsetHeight}, location.origin)).observe(document.body);
@@ -69,7 +71,7 @@ function show(data) {
     $("scenarios").hidden = false;
     metric("Отклонение от прогноза","± "+fmt(b.width,"т/га",3));
     metric("Попадания в 2024–2025 годах",b.check_n ? b.covered+" из "+b.check_n+" ("+fmt(100*b.covered/b.check_n,"%",1)+")" : "Нет проверки");
-    $("explain").textContent = "Берём 80-й процентиль абсолютных ошибок этого метода по области для выбранной культуры и категории за 2016–2023 годы ("+b.calibration_n+" наблюдений). Вычитаем и прибавляем его к прогнозу, ограничивая минимум нулём. Гарантии попадания для конкретного района нет." + (e ? "" : " Чтобы увидеть прибыль, заполните цену и затраты.");
+    $("explain").textContent = "Берём 80-й процентиль абсолютных ошибок этого метода по региону для выбранной культуры и категории за 2016–2023 годы ("+b.calibration_n+" наблюдений). Вычитаем и прибавляем его к прогнозу, ограничивая минимум нулём. Гарантии попадания для конкретного района нет." + (e ? "" : " Чтобы увидеть прибыль, заполните цену и затраты.");
   }
   $("params").textContent = "Расчёт от " + new Date().toLocaleString("ru-RU") +
     " · Площадь " + input("area") + " га" + (e ? " · Цена " + input("price") + " ₽/т · Затраты " +
@@ -129,6 +131,7 @@ function refresh() {
   $("fin").hidden = tab === "harvest";
   const p = new URLSearchParams();
   for (const id of ["district","category","crop"]) p.set(id,$(id).value);
+  p.set("region",region);
   $("back").href = "/?"+p;
   if (parent !== window) p.set("embedded","1");
   p.set("calc",tab);
@@ -137,12 +140,29 @@ function refresh() {
 }
 async function start() {
   if (url.get("demo")==="1") throw Error("Расчёты используют реальные прогнозы. Вернитесь на сайт и выйдите из режима демо.");
-  const [places,manifest] = await Promise.all(["places","manifest"].map(async k=>{
+  const inventory = await fetch("/data/regions/index.json");
+  const regions = inventory.ok ? (await inventory.json()).regions : [{code:"TUL",name:"Тульская область"}];
+  if (!regions.some(r=>r.code===region)) throw Error("Регион недоступен");
+  for (const r of regions) $("region").add(new Option(r.name,r.code,r.code===region,r.code===region));
+  if (url.get("embedded")==="1") $("regionLabel").style.display = "none";
+  $("region").onchange = () => {
+    url.set("region",$("region").value);
+    url.delete("district");
+    url.set("category",$("category").value);
+    url.set("crop",$("crop").value);
+    url.set("calc",tab);
+    location.search = url.toString();
+  };
+  const bundle = region==="TUL" ? null : await (await fetch("/data/regions/"+region+".json")).json();
+  const [places,manifest] = bundle ? [bundle.places,bundle.manifest] : await Promise.all(["places","manifest"].map(async k=>{
     const response = await fetch("/data/"+k+".json");
     if (!response.ok) throw Error("Не удалось загрузить данные");
     return response.json();
   }));
-  try {
+  regionName=manifest.region;
+  $("regionTitle").textContent=regionName+" / 2026";
+  if(bundle) facts=bundle.actuals;
+  else try {
     const response = await fetch("/data/actuals.json");
     if (response.ok) {
       const loaded = await response.json();
@@ -152,13 +172,18 @@ async function start() {
   if (!places.length) throw Error("Нужен завершённый запуск Серии IV. Выберите папку через --run.");
   for (const p of places) $("district").add(new Option(p.name,p.id));
   const suggested = {district:"70504000",crop:"wheat",category:"all"};
+  if(bundle){
+    const preferred = bundle.forecast.find(f=>f.crop===(url.get("crop")||"wheat") && f.category===(url.get("category")||"all")) || bundle.forecast[0];
+    suggested.district=preferred.id;
+    if(!url.has("crop")) suggested.crop=preferred.crop;
+  }
   for (const id of Object.keys(suggested)) {
     const val = url.get(id) || suggested[id];
     if ([...$(id).options].some(o=>o.value===val)) $(id).value=val;
-    else if (url.has(id)) throw Error("Неизвестный параметр. Вернитесь к карте и выберите район.");
+    else if (url.get(id)) throw Error("Неизвестный параметр. Вернитесь к карте и выберите район.");
     $(id).selectedOptions[0].defaultSelected = true;
   }
-  $("run").textContent = "Тульская область · Прогноз на "+manifest.forecast_year+" год · Запуск "+manifest.run_id;
+  $("run").textContent = regionName+" · Прогноз на "+manifest.forecast_year+" год · Запуск "+manifest.run_id;
   $("status").hidden = true;
   $("app").hidden = false;
   for (const b of tabs) b.onclick = ()=>{tab=b.dataset.tab; refresh()};
@@ -186,7 +211,7 @@ start().catch(e=>{$("status").textContent=e.message});
 // The print view uses the same server response as the visible calculation.
 function renderReport({forecast:f, harvest:h, economics:e, interval:b}) {
   const report = $("report");
-  report.replaceChildren(el("div","АГРОАНАЛИТИКА     /     ТУЛЬСКАЯ ОБЛАСТЬ     /     "+f.year),
+  report.replaceChildren(el("div","АГРОАНАЛИТИКА     /     "+regionName.toUpperCase()+"     /     "+f.year),
     el("h1",label("district")), el("h2",label("crop")+" · "+label("category")),
     el("p",$("params").textContent),el("strong",$("insight").textContent));
   if (e && !$("exampleNote").hidden) report.append(el("p","Цена и затраты взяты из учебного примера."));
@@ -223,6 +248,6 @@ function renderReport({forecast:f, harvest:h, economics:e, interval:b}) {
   }
   report.append(el("h3","Как читать результат"),
     el("p","Метод "+f.model+". По истории района — "+fmt(f.history,"т/га")+". Прогноз отражает среднюю урожайность муниципалитета. На отдельном поле результат может отличаться."),
-    el("p",b ? "Границы основаны на 80-м процентиле абсолютных ошибок по области за 2016–2023 годы. В 2024–2025 годах в диапазон попали "+b.covered+" из "+b.check_n+" наблюдений." : "Недостаточно данных для оценки диапазона."),
+    el("p",b ? "Границы основаны на 80-м процентиле абсолютных ошибок по региону за 2016–2023 годы. В 2024–2025 годах в диапазон попали "+b.covered+" из "+b.check_n+" наблюдений." : "Недостаточно данных для оценки диапазона."),
     el("footer",$("run").textContent));
 }

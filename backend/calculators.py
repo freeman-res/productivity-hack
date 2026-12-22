@@ -101,6 +101,7 @@ def scenarios(band, forecast, area, price=None, total_cost=None):
 class Calculators:
     def __init__(self, path, data):
         self.path = path
+        self.bands = data.get("bands")
         self.forecasts = {
             (f["id"], f["category"], f["crop"]): f for f in data["forecast"]
         }
@@ -108,6 +109,8 @@ class Calculators:
 
     @lru_cache(maxsize=24)
     def band(self, category, crop, model):
+        if self.bands is not None:
+            return self.bands.get(category+"_"+crop)
         folder = self.path / f"{category}_{crop}"
         cv, test = folder / "cv_predictions.csv", folder / "test_predictions.csv"
         if not cv.is_file() or not test.is_file():

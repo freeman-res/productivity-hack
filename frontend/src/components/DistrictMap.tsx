@@ -11,8 +11,8 @@ const labels: Record<MapMetric, string> = {
   actual: "Фактическая урожайность", history: "По истории района", prediction: "Прогноз", difference: "Разница методов",
 };
 
-export default function DistrictMap({ fixed, rows, selected, onSelect, query, scope, metric, onMetric }: {
-  fixed?: [number,number]; rows: DistrictRow[]; selected: string | null; onSelect: (id: string) => void;
+export default function DistrictMap({ region, fixed, rows, selected, onSelect, query, scope, metric, onMetric }: {
+  region:string; fixed?: [number,number]; rows: DistrictRow[]; selected: string | null; onSelect: (id: string) => void;
   query: string; scope: Scope; metric: MapMetric; onMetric: (metric: MapMetric) => void;
 }) {
   const [openGroup, setOpenGroup] = useState<string | null>(null);
@@ -29,7 +29,7 @@ export default function DistrictMap({ fixed, rows, selected, onSelect, query, sc
       </select>
     </label>}
     <p className="muted map-caption">{metric === "spread" ? "Стандартное отклонение урожайности за пять лет. Нужно минимум три наблюдения." : metric === "error" ? "Средняя абсолютная ошибка по доступным наблюдениям за два сезона." : metric === "change" ? "Прогноз 2026 года минус фактическая урожайность 2025 года." : "Нажмите на район, чтобы открыть его историю и прогноз."}</p>
-    <GeoMap fixed={domain??undefined} rows={rows} metric={metric} scope={scope} selected={selected} query={query} onSelect={onSelect} onGroup={setOpenGroup} />
+    <GeoMap region={region} fixed={domain??undefined} rows={rows} metric={metric} scope={scope} selected={selected} query={query} onSelect={onSelect} onGroup={setOpenGroup} />
     {currentGroup && <div className="map-group" role="group" aria-label="Муниципалитеты в одной точке">
       <p>В этой точке несколько муниципалитетов. Выберите территорию:</p>
       {currentGroup.map((row) => <button className="button secondary" type="button" key={row.place.id} onClick={() => choose(row.place.id)}>

@@ -13,7 +13,7 @@ import DistrictMap from "../components/DistrictMap";
 import DistrictDetails from "../components/DistrictDetails";
 
 export default function OverviewPage({
-  data,
+  data, region,
   scope,
   rows,
   year,onYear,
@@ -33,7 +33,7 @@ export default function OverviewPage({
   onCheck,
   onExport,
 }: {
-  data: DataBundle;
+  data: DataBundle; region:string;
   scope: Scope;
   rows: DistrictRow[];
   year: number; onYear:(y:number,auto?:boolean)=>void;
@@ -91,7 +91,7 @@ export default function OverviewPage({
       <div className="overview-grid">
         <div className={mobileView === "map" ? "overview-map" : "overview-map mobile-hidden"}>
           {fixed && !data.places[0]?.id.startsWith("demo-") && <Timeline year={year} onYear={onYear}/>}
-          <DistrictMap fixed={historical?fixed:undefined} rows={mapRows} selected={selected} onSelect={choose} query={query} scope={scope} metric={historical ? "actual" : metric} onMetric={onMetric} />
+          <DistrictMap region={region} fixed={historical?fixed:undefined} rows={mapRows} selected={selected} onSelect={choose} query={query} scope={scope} metric={historical ? "actual" : metric} onMetric={onMetric} />
         </div>
 
         <div className={mobileView === "list" || row ? "overview-list" : "overview-list mobile-hidden"}>

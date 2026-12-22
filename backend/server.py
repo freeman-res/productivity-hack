@@ -23,6 +23,26 @@ def serve(data, browser=True, *, path=None, open_calculators=False):
         for p in dist.rglob("*")
         if p.is_file()
     }
+    # Serve immutable region files only from the release inventory.
+    national = ROOT / "backend/national"
+    regional = {}
+    if data and (national / "index.json").exists():
+        index = (national / "index.json").read_bytes()
+        cache["/data/regions/index.json"] = index
+        for item in json.loads(index)["regions"]:
+            code = item["code"]
+            if code == "TUL":
+                continue
+            if not code.isascii() or not code.isalpha():
+                raise ValueError("Некорректный код региона")
+            for suffix in (".json", ".geojson"):
+                cache["/data/regions/"+code+suffix] = (national / (code+suffix)).read_bytes()
+            bundle = json.loads(cache["/data/regions/"+code+".json"])
+            calculator = Calculators(national, bundle)
+            for place in bundle["places"]:
+                if place["id"] in regional:
+                    raise ValueError("Повтор кода муниципалитета")
+                regional[place["id"]] = calculator
     drought = ROOT / "prepared/spei_march.json"
     if not drought.exists():
         drought = ROOT / "backend/snapshot/spei_march.json"
@@ -115,8 +135,10 @@ def serve(data, browser=True, *, path=None, open_calculators=False):
                 body = json.loads(
                     self.rfile.read(size).decode("utf-8"), parse_float=str
                 )
+                district = body.get("district") if isinstance(body, dict) else None
+                active = regional.get(district, calc) if isinstance(district, str) else calc
                 result = (
-                    calc.plan(body) if endpoint == "/api/plan" else calc.calculate(body)
+                    active.plan(body) if endpoint == "/api/plan" else active.calculate(body)
                 )
             except (UnicodeError, json.JSONDecodeError, RecursionError):
                 return self.reply(400, {"error": "Проверьте формат JSON"})

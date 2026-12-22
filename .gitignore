@@ -59,3 +59,5 @@ datasets/01_weather/raw/GHCN-Daily/*
 !analysis/accuracy.csv
 
 !.gitattributes
+!backend/national/*.json
+!backend/national/*.geojson
