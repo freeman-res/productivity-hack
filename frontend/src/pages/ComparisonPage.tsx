@@ -38,10 +38,10 @@ export default function ComparisonPage({
       <div className="page-heading">
         <div>
           <h1>Сравнение муниципалитетов</h1>
-          <p>Средняя урожайность по муниципалитету, т/га</p>
+          <p>Прогноз на 2026 год по муниципалитетам, т/га</p>
         </div>
 
-        <button className="button secondary" onClick={onExport}>
+        <button className="button secondary" disabled={!rows.length} onClick={onExport}>
           Экспорт CSV
         </button>
       </div>
@@ -60,6 +60,14 @@ export default function ComparisonPage({
             </button>
           </div>
 
+          {rows.length > 0 && <div className="compare-cards" aria-label="Выбранные территории">
+            {rows.map((row) => <article className="compare-card" key={row.place.id}>
+              <div className="compare-card__top"><strong>{row.place.name}</strong>
+                <button type="button" className="compare-card__remove" aria-label={"Убрать из карточек " + row.place.name} onClick={() => onRemove(row.place.id)}>×</button></div>
+              <span>Прогноз, т/га</span><b>{formatNumber(row.forecast?.prediction)}</b>
+              <small>История {formatNumber(row.forecast?.history)} · Разница {formatSigned(difference(row.forecast?.prediction, row.forecast?.history))}</small>
+            </article>)}
+          </div>}
           <DistrictSearch value={query} onChange={setQuery} />
 
           <div className="options">

@@ -78,3 +78,10 @@ describe("метрики прогноза", () => {
     expect(absoluteError(3, 5)).toBe(2);
   });
 });
+it("считает R² только при изменяющемся факте", () => {
+  const values = [row(1,2,1,null), row(3,2,3,null)];
+  expect(calculateMetrics(values).prediction.r2).toBe(1);
+  expect(calculateMetrics(values).history.r2).toBe(0);
+  expect(calculateMetrics([values[0]]).history.r2).toBeNull();
+  expect(calculateMetrics([]).prediction.r2).toBeNull();
+});

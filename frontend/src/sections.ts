@@ -2,6 +2,8 @@ export const sections = [
   { id: "overview", label: "Обзор" },
   { id: "comparison", label: "Сравнение" },
   { id: "check", label: "Проверка прогноза" },
-  { id: "about", label: "О данных" },
+  { id: "calculators", label: "Калькуляторы" },
+  { id: "plan", label: "План хозяйства" },
+  { id: "about", label: "О методике" },
 ] as const;
 export type Section = (typeof sections)[number]["id"];

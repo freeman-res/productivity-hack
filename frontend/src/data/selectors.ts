@@ -19,6 +19,9 @@ export type DistrictRow = {
   place: Place;
   forecast: Forecast | undefined;
   actual: number | null;
+  change?: number | null;
+  spread?: number | null;
+  error?: number | null;
 };
 
 export type SortKey =

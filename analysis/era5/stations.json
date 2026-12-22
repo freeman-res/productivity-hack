@@ -1,0 +1,79 @@
+[
+  {
+    "code": "27618",
+    "name": "Серпухов",
+    "lat": 54.933,
+    "lon": 37.467,
+    "url": "https://archive-api.open-meteo.com/v1/archive?latitude=54.9330&longitude=37.4670&start_date=2010-09-01&end_date=2026-03-31&daily=temperature_2m_mean,precipitation_sum&timezone=Europe%2FMoscow&format=csv&models=era5"
+  },
+  {
+    "code": "27625",
+    "name": "Коломна",
+    "lat": 55.1,
+    "lon": 38.7,
+    "url": "https://archive-api.open-meteo.com/v1/archive?latitude=55.1000&longitude=38.7000&start_date=2010-09-01&end_date=2026-03-31&daily=temperature_2m_mean,precipitation_sum&timezone=Europe%2FMoscow&format=csv&models=era5"
+  },
+  {
+    "code": "27627",
+    "name": "Кашира",
+    "lat": 54.833,
+    "lon": 38.15,
+    "url": "https://archive-api.open-meteo.com/v1/archive?latitude=54.8330&longitude=38.1500&start_date=2010-09-01&end_date=2026-03-31&daily=temperature_2m_mean,precipitation_sum&timezone=Europe%2FMoscow&format=csv&models=era5"
+  },
+  {
+    "code": "27703",
+    "name": "Калуга",
+    "lat": 54.5,
+    "lon": 36.2,
+    "url": "https://archive-api.open-meteo.com/v1/archive?latitude=54.5000&longitude=36.2000&start_date=2010-09-01&end_date=2026-03-31&daily=temperature_2m_mean,precipitation_sum&timezone=Europe%2FMoscow&format=csv&models=era5"
+  },
+  {
+    "code": "27707",
+    "name": "Сухиничи",
+    "lat": 54.1,
+    "lon": 35.3164,
+    "url": "https://archive-api.open-meteo.com/v1/archive?latitude=54.1000&longitude=35.3164&start_date=2010-09-01&end_date=2026-03-31&daily=temperature_2m_mean,precipitation_sum&timezone=Europe%2FMoscow&format=csv&models=era5"
+  },
+  {
+    "code": "27719",
+    "name": "Тула",
+    "lat": 54.233,
+    "lon": 37.617,
+    "url": "https://archive-api.open-meteo.com/v1/archive?latitude=54.2330&longitude=37.6170&start_date=2010-09-01&end_date=2026-03-31&daily=temperature_2m_mean,precipitation_sum&timezone=Europe%2FMoscow&format=csv&models=era5"
+  },
+  {
+    "code": "27729",
+    "name": "Михайлов",
+    "lat": 54.233,
+    "lon": 39.033,
+    "url": "https://archive-api.open-meteo.com/v1/archive?latitude=54.2330&longitude=39.0330&start_date=2010-09-01&end_date=2026-03-31&daily=temperature_2m_mean,precipitation_sum&timezone=Europe%2FMoscow&format=csv&models=era5"
+  },
+  {
+    "code": "27817",
+    "name": "Мценск",
+    "lat": 53.4,
+    "lon": 36.5,
+    "url": "https://archive-api.open-meteo.com/v1/archive?latitude=53.4000&longitude=36.5000&start_date=2010-09-01&end_date=2026-03-31&daily=temperature_2m_mean,precipitation_sum&timezone=Europe%2FMoscow&format=csv&models=era5"
+  },
+  {
+    "code": "27821",
+    "name": "Узловая",
+    "lat": 54.0,
+    "lon": 38.2,
+    "url": "https://archive-api.open-meteo.com/v1/archive?latitude=54.0000&longitude=38.2000&start_date=2010-09-01&end_date=2026-03-31&daily=temperature_2m_mean,precipitation_sum&timezone=Europe%2FMoscow&format=csv&models=era5"
+  },
+  {
+    "code": "27823",
+    "name": "Павелец",
+    "lat": 53.7831,
+    "lon": 39.25,
+    "url": "https://archive-api.open-meteo.com/v1/archive?latitude=53.7831&longitude=39.2500&start_date=2010-09-01&end_date=2026-03-31&daily=temperature_2m_mean,precipitation_sum&timezone=Europe%2FMoscow&format=csv&models=era5"
+  },
+  {
+    "code": "27921",
+    "name": "Ефремов",
+    "lat": 53.15,
+    "lon": 38.117,
+    "url": "https://archive-api.open-meteo.com/v1/archive?latitude=53.1500&longitude=38.1170&start_date=2010-09-01&end_date=2026-03-31&daily=temperature_2m_mean,precipitation_sum&timezone=Europe%2FMoscow&format=csv&models=era5"
+  }
+]

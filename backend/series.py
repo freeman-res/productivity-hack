@@ -3,6 +3,11 @@
 import csv
 import json
 import math
+
+if __package__:
+    from .attribution import decompose
+else:
+    from attribution import decompose
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -66,6 +71,10 @@ def build(path):
                 history=number(r["history3"]), lag2_history=number(r["lag2_history"])
             )
 
+        effects = loc / "coefficients.json"
+        models = (
+            json.loads(effects.read_text(encoding="utf-8")) if effects.exists() else {}
+        )
         wanted = set()
         for r in pq.read_table(loc / "requests.parquet").to_pylist():
             if r["region_name"] != REGION:
@@ -89,6 +98,7 @@ def build(path):
                     model=r["model"],
                     prediction=number(r["predicted_t_ha"]),
                     history_n=int(float(r["anchor_n"])),
+                    **forecast_detail(r, models),
                     weather_n=sum(number(r[k]) is not None for k in WEATHER),
                 )
             )
@@ -126,14 +136,14 @@ def build(path):
         ):
             raise ValueError(f"Расхождение с summary.csv для {group}/{crop}")
         check.extend(subset)
-        codes = {
-            r["id"] for r in forecast if r["category"] == group and r["crop"] == crop
-        }
         for r in pq.read_table(
-            loc / "history.parquet", filters=[("year", ">=", 2021)]
+            loc / "history.parquet",
+            filters=[("year", ">=", 2007), ("year", "<=", 2025)],
         ).to_pylist():
-            if str(r["oktmo_stable"]) in codes and int(r["year"]) <= 2025:
+            if int(r["year"]) <= 2025:
                 actuals.append(dict(**key(r), actual=number(r["yield_t_ha"])))
+    # A territory may have past observations even when this particular task has no forecast.
+    actuals = [r for r in actuals if r["id"] in places]
     for table in (actuals, forecast, check):
         if len({(r["id"], r["crop"], r["category"], r["year"]) for r in table}) != len(
             table
@@ -154,3 +164,53 @@ def build(path):
         counts={k: len(v) for k, v in data.items()},
     )
     return data
+
+
+def forecast_detail(row, models):
+    return dict(
+        terms=decompose(row, models),
+        weather=dict(
+            station=row["station"],
+            provider=row["provider"],
+            distance_km=number(row["distance_km"]),
+            march_years=number(row["march_years"]),
+            **{k: number(row[k]) for k in WEATHER},
+        ),
+    )
+
+
+def enrich_snapshot(data, folder):
+    """Import only public weather fields, and only if every saved prediction agrees."""
+    if folder.name != data["manifest"]["run_id"]:
+        raise ValueError("Другой запуск")
+    predictions = {(f["category"], f["crop"], f["id"]): f for f in data["forecast"]}
+    details = {}
+    for group, crop in PAIRS:
+        loc = folder / f"{group}_{crop}"
+        effects = loc / "coefficients.json"
+        models = (
+            json.loads(effects.read_text(encoding="utf-8")) if effects.is_file() else {}
+        )
+        for r in rows(loc / "forecast_2026.csv"):
+            if r["region_name"] != REGION:
+                continue
+            key = (group, crop, r["oktmo_stable"])
+            original = predictions.get(key)
+            if (
+                not original
+                or key in details
+                or int(r["year"]) != original["year"]
+                or r["model"] != original["model"]
+                or not math.isclose(
+                    float(r["history3"]), original["history"], abs_tol=1e-9
+                )
+                or not math.isclose(
+                    float(r["predicted_t_ha"]), original["prediction"], abs_tol=1e-9
+                )
+            ):
+                raise ValueError("Расхождение с прогнозом поставки")
+            details[key] = forecast_detail(r, models)
+    if details.keys() != predictions.keys():
+        raise ValueError("Отсутствуют строки прогноза")
+    for key, fields in details.items():
+        predictions[key].update(fields)

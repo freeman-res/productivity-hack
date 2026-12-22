@@ -24,6 +24,7 @@ export function absoluteError(
 }
 
 export type MetricResult = {
+  r2: number | null;
   mae: number | null;
   wape: number | null;
   areaMAE: number | null;
@@ -40,6 +41,9 @@ export function calculateMetrics(rows: Check[], mode: Mode = "normal") {
   );
 
   function calculate(method: "history" | "prediction"): MetricResult {
+    const mean = paired.reduce((s, row) => s + row.actual!, 0) / (paired.length || 1);
+    const total = paired.reduce((s, row) => s + (row.actual! - mean) ** 2, 0);
+    let residual = 0;
     let errorSum = 0;
     let factSum = 0;
     let weighted = 0;
@@ -52,6 +56,7 @@ export function calculateMetrics(rows: Check[], mode: Mode = "normal") {
         row.actual,
       )!;
 
+      residual += error ** 2;
       errorSum += error;
       factSum += Math.abs(row.actual!);
 
@@ -63,6 +68,7 @@ export function calculateMetrics(rows: Check[], mode: Mode = "normal") {
     }
 
     return {
+      r2: total > 0 && paired.some(row => row.actual !== paired[0].actual) ? 1 - residual / total : null,
       mae: paired.length ? errorSum / paired.length : null,
       wape: factSum > 0 ? (100 * errorSum) / factSum : null,
       areaMAE: areaSum > 0 ? weighted / areaSum : null,

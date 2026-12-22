@@ -1,23 +1,28 @@
-import type { Manifest } from "../data/types";
+import { calculateMetrics } from "../utils/metrics";
+import { formatNumber } from "../utils/formatters";
+import type { Check, Manifest } from "../data/types";
 
-export default function AboutPage({ manifest }: { manifest: Manifest }) {
+export default function AboutPage({ manifest, rows }: { manifest: Manifest; rows: Check[] }) {
+  const scores = calculateMetrics(rows);
   return (
     <>
       <div className="page-heading">
         <div>
-          <h1>О данных</h1>
+          <h1>О методике</h1>
           <p>Серия IV · методика и ограничения</p>
         </div>
       </div>
 
       <div className="stack">
-        <section className="card">
+        <section className="card about-card">
           <h2>Источники данных</h2>
 
           <ul>
-            <li>Муниципальная статистика урожайности 2007–2025.</li>
-            <li>Для зимней модели используем осадки осенью и зимой, число морозных дней и отклонение температуры марта.</li>
-            <li>Осенне-зимние погодные данные сентября–марта.</li>
+            <li>Муниципальная статистика урожайности за 2007–2025 годы. Для Тульской области доступны наблюдения за 2012–2025 годы и прогноз на 2026 год. У отдельных муниципалитетов встречаются пропуски.</li>
+            <li>Координаты населённых пунктов Минздрава РФ и ЦПУР для привязки метеостанций. Почвенные данные входят в подготовленную выборку, но в моделях Серии IV не используются.</li>
+            <li>Отдельный расчёт по Тульской области использует данные <a href="https://open-meteo.com/">Open-Meteo</a> (ERA5, Copernicus, CC BY 4.0) по координатам станций <a href="https://www.ncei.noaa.gov/pub/data/ghcn/daily/ghcnd-stations.txt">NOAA GHCN</a>. Расстояние измерено от опорной точки муниципалитета до станции. Температуру и осадки берём из реанализа в этой окрестности.</li>
+            <li>Индекс засухи <a href="https://spei.csic.es/spei_database_2_10/">SPEIbase 2.10</a> (CSIC). Встроенные мартовские данные доступны до 2023 года, подготовлено четыре временных окна. В основном прогнозе индекс не используется.</li>
+            <li>Суточные наблюдения метеостанций с сентября по март. Погода после 31 марта в прогноз не входит.</li>
           </ul>
 
           <p>
@@ -27,7 +32,7 @@ export default function AboutPage({ manifest }: { manifest: Manifest }) {
           </p>
         </section>
 
-        <section className="card">
+        <section className="card about-card">
           <h2>Правила отбора устойчивости</h2>
 
           <dl className="definition">
@@ -36,12 +41,13 @@ export default function AboutPage({ manifest }: { manifest: Manifest }) {
             </dt>
 
             <dd>
-              История района за три года. Используется для картофеля там, где
-              этот метод выбран по результатам отбора.
+              Среднее доступных значений за три предыдущих года. Если есть меньше двух наблюдений, берём значение за прошлый год. При его отсутствии используем медиану по региону или стране.
             </dd>
 
             <dt>
-              <code>delta_winter</code>
+              <code>direct_winter</code></dt>
+            <dd>Гребневая регрессия оценивает урожайность по истории района и погодным признакам.</dd>
+            <dt><code>delta_winter</code>
             </dt>
 
             <dd>
@@ -51,11 +57,18 @@ export default function AboutPage({ manifest }: { manifest: Manifest }) {
           </dl>
 
           <p>
-            Метод должен превзойти историю хотя бы в 6 из 8 сезонов 2016–2023 годов, снизить среднюю ошибку и не увеличить ошибку худшего сезона. Проверка 2024–2025 годов ретроспективная.
+            Модели сравнивают по годам с 2016 по 2023. Для выбора погодной модели нужно не менее шести побед за восемь лет, меньшая средняя ошибка и максимальная годовая MAE не выше базовой. Когда погодных данных недостаточно, используется базовый метод.
+          </p>
+        </section>
+        <section className="card about-card">
+          <h2>Проверка за 2024–2025 годы</h2>
+          <p>{scores.prediction.count ? <>Для выбранной культуры и категории доступно {scores.prediction.count} пар. MAE прогноза составляет {formatNumber(scores.prediction.mae, 3)} т/га, базового метода — {formatNumber(scores.history.mae, 3)} т/га. WAPE прогноза — {formatNumber(scores.prediction.wape)} %, R² — {formatNumber(scores.prediction.r2, 3)}.</> : "Нет сопоставимых наблюдений."}</p>
+          <p>MAE показывает среднее абсолютное отклонение в т/га. WAPE равна сумме абсолютных отклонений, делённой на сумму фактических значений, в процентах. R² сравнивает сумму квадратов ошибок с отклонениями от среднего факта. Отрицательный R² означает, что среднее давало бы меньшую квадратичную ошибку.</p>
+          <p>Диапазон в калькуляторе использует 80-й процентиль абсолютных ошибок прошлых лет. Фактическая урожайность может выйти за эти границы.
           </p>
         </section>
 
-        <section className="card">
+        <section className="card about-card">
           <h2>Резервный режим Lag-2</h2>
 
           <p>
@@ -66,7 +79,7 @@ export default function AboutPage({ manifest }: { manifest: Manifest }) {
           </p>
         </section>
 
-        <section className="card">
+        <section className="card about-card">
           <h2>Границы применимости</h2>
 
           <p>
@@ -77,7 +90,7 @@ export default function AboutPage({ manifest }: { manifest: Manifest }) {
           </p>
         </section>
 
-        <section className="card">
+        <section className="card about-card">
           <h2>Версия данных</h2>
 
           <dl className="definition">

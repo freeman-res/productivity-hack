@@ -1,3 +1,4 @@
+import {WeatherCheck} from "../components/Weather";
 import type { Check, Mode } from "../data/types";
 
 import {
@@ -9,12 +10,17 @@ import {
 
 import { formatNumber } from "../utils/formatters";
 import DistrictSearch from "../components/DistrictSearch";
+import CheckChart from "../components/CheckChart";
 
 export type Period = "both" | "2024" | "2025";
 
 export default function CheckPage({
+  scope, real,
   rows,
   detail,
+  selectedId,
+  selectedName,
+  onClearDistrict,
   period,
   onPeriod,
   mode,
@@ -26,8 +32,13 @@ export default function CheckPage({
   onSort,
   onExport,
 }: {
+  scope: { crop: string; category: string };
+  real: boolean;
   rows: Check[];
   detail: Check[];
+  selectedId: string | null;
+  selectedName: string | null;
+  onClearDistrict: () => void;
   period: Period;
   onPeriod: (v: Period) => void;
   mode: Mode;
@@ -39,6 +50,8 @@ export default function CheckPage({
   onSort: (v: string) => void;
   onExport: () => void;
 }) {
+  const scores: Record<string, string>[] = real ? JSON.parse(document.querySelector<HTMLMetaElement>('meta[name="regional-scores"]')?.content ?? "[]") : [];
+  const models = scores.filter(r => r.category === scope.category && r.crop === scope.crop && r.year === period);
   const m = calculateMetrics(rows, mode);
 
   return (
@@ -49,7 +62,7 @@ export default function CheckPage({
           <p>Ретроспективная проверка 2024–2025</p>
         </div>
 
-        <button className="button secondary" onClick={onExport}>
+        <button className="button secondary" disabled={!detail.length} onClick={onExport}>
           Экспорт CSV
         </button>
       </div>
@@ -82,7 +95,7 @@ export default function CheckPage({
           <p className="muted">Lag-2 недоступен: нет значений lag2_history.</p>
         )}
         {mode === "lag2" && (
-          <p className="notice">Слева — резервный прогноз без урожая прошлого года. Справа — обычный прогноз на тех же наблюдениях.</p>
+          <p className="notice">В этом представлении история Lag-2 сопоставляется с прогнозом из обычного режима. Резервный прогноз модели не пересчитывается; контракт данных Lag-2 требует подтверждения.</p>
         )}
       </div>
 
@@ -91,20 +104,21 @@ export default function CheckPage({
           <h2>Результаты по Тульской области</h2>
 
           <p className="muted">
-            Чем меньше ошибка, тем лучше. Оба метода рассчитаны на общих
+            Для MAE и WAPE лучше меньшее значение. Чем ближе R² к единице, тем точнее прогноз. При постоянном факте R² не определён. Прогноз ({[...new Set(rows.map(r => r.model))].join(", ") || "нет данных"}) и история сопоставлены на общих
             наблюдениях.
           </p>
 
           <div className="metric-grid">
             {(["history", "prediction"] as const).map((key) => (
-              <div className="metric-panel" key={key}>
+              <div className={"metric-panel" + (m.history.mae !== null && m.prediction.mae !== null && m[key].mae! < m[key === "history" ? "prediction" : "history"].mae! ? " metric-panel--best" : "")} key={key}>
                 <h3>
                   {key === "history"
                     ? mode === "lag2"
-                      ? "Резервный прогноз Lag-2"
+                      ? "История Lag-2"
                       : "История района"
                     : "Прогноз"}
                 </h3>
+                {m.history.mae !== null && m.prediction.mae !== null && m[key].mae! < m[key === "history" ? "prediction" : "history"].mae! && <span className="metric-badge">Меньше MAE</span>}
 
                 <dl>
                   <div>
@@ -118,7 +132,11 @@ export default function CheckPage({
                   </div>
 
                   <div>
-                    <dt>area_MAE, т/га</dt>
+                    <dt>R²</dt>
+                    <dd>{formatNumber(m[key].r2, 3)}</dd>
+                  </div>
+                  <div>
+                    <dt>MAE по площади, т/га</dt>
                     <dd>{formatNumber(m[key].areaMAE, 3)}</dd>
                   </div>
 
@@ -141,8 +159,23 @@ export default function CheckPage({
           </p>
         </section>
 
+        {!!models.length && mode === "normal" && <section className="card">
+          <h2>Сравнение моделей по области</h2>
+          <div className="table-scroll"><table>
+            <thead><tr><th>Метод</th><th>MAE, т/га</th><th>WAPE, %</th><th>Наблюдений</th></tr></thead>
+            <tbody>{models.map(r => <tr key={r.model}>
+              <th>{r.model === "history3" ? "История района" : r.model === "direct_winter" ? "Прямая регрессия" : "Поправка по погоде"}{r.selected === "True" && " · выбран"}</th>
+              <td>{formatNumber(Number(r.MAE), 3)}</td><td>{formatNumber(Number(r.WAPE_pct))}</td><td>{r.n}</td>
+            </tr>)}</tbody>
+          </table></div>
+          <p className="muted">Метод выбран по данным 2016–2023 годов до проверки на сезонах 2024–2025.</p>
+        </section>}
+        {real && mode==="normal" && <WeatherCheck task={scope.category+"_"+scope.crop} period={period}/>}
+        <CheckChart rows={detail.filter((row) => row.id === selectedId)} mode={mode} />
+
         <section className="card">
           <h2>Детализация по муниципалитетам</h2>
+          {selectedId && <p className="notice">Выбран район: {selectedName ?? selectedId}. Сводка выше относится ко всей области. <button className="button secondary" type="button" onClick={onClearDistrict}>Показать все районы</button></p>}
 
           <div className="toolbar">
             <DistrictSearch value={query} onChange={onQuery} />
@@ -152,7 +185,8 @@ export default function CheckPage({
               <select value={sort} onChange={(e) => onSort(e.target.value)}>
                 <option value="year">Год, название</option>
                 <option value="name">Название, год</option>
-                <option value="error">Ошибка прогноза (убывание)</option>
+                <option value="error-history">Ошибка истории (убывание)</option>
+                <option value="error-prediction">Ошибка прогноза (убывание)</option>
               </select>
             </label>
           </div>
@@ -165,10 +199,11 @@ export default function CheckPage({
                     "Год",
                     "Муниципалитет",
                     "Факт, т/га",
-                    mode === "lag2" ? "Резерв, т/га" : "История, т/га",
+                    "История, т/га",
                     "Прогноз, т/га",
                     "Ошибка истории, т/га",
                     "Ошибка прогноза, т/га",
+                    "Ближе к факту",
                   ].map((h) => (
                     <th key={h}>{h}</th>
                   ))}
@@ -182,6 +217,7 @@ export default function CheckPage({
                     const a = absoluteError(historyValue(r, mode), r.actual);
 
                     const b = absoluteError(r.prediction, r.actual);
+                    const tie = a !== null && b !== null && formatNumber(a) === formatNumber(b);
 
                     return (
                       <tr key={r.id + ":" + r.year + ":" + i}>
@@ -196,7 +232,7 @@ export default function CheckPage({
 
                         <td
                           className={
-                            a !== null && b !== null && a < b ? "best" : ""
+                            !tie && a !== null && b !== null && a < b ? "best" : ""
                           }
                         >
                           {formatNumber(a)}
@@ -204,11 +240,12 @@ export default function CheckPage({
 
                         <td
                           className={
-                            a !== null && b !== null && b < a ? "best" : ""
+                            !tie && a !== null && b !== null && b < a ? "best" : ""
                           }
                         >
                           {formatNumber(b)}
                         </td>
+                        <td>{a === null || b === null ? "Нет данных" : tie ? "Одинаково с указанной точностью" : a < b ? "История района" : "Прогноз"}</td>
                       </tr>
                     );
                   })}

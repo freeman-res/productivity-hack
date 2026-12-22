@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 
 import train_winter as tw
-from backend.series import PAIRS, REGION, build
+from backend.series import PAIRS, REGION, build, enrich_snapshot
 
 
 def sample_run(path):
@@ -65,9 +65,19 @@ class BridgeTest(unittest.TestCase):
             json.dumps(data, allow_nan=False)
             self.assertEqual(
                 data["manifest"]["counts"],
-                dict(places=1, forecast=6, actuals=30, check=12),
+                dict(places=1, forecast=6, actuals=114, check=12),
             )
             self.assertEqual(data["places"][0]["id"], "00123456")
+            for f in data["forecast"]:
+                f.pop("weather")
+                f.pop("terms")
+            enrich_snapshot(data, path)
+            for f in data["forecast"]:
+                self.assertEqual(f["weather"]["station"], "S")
+                self.assertAlmostEqual(sum(f["terms"].values()), f["prediction"])
+            data["forecast"][-1]["prediction"] += 1
+            with self.assertRaisesRegex(ValueError, "Расхождение"):
+                enrich_snapshot(data, path)
             summary = pd.read_csv(path / "summary.csv")
             summary["MAE"] += 1
             tw.train.csv(summary, path / "summary.csv")
