@@ -11,13 +11,13 @@ const labels: Record<MapMetric, string> = {
   actual: "Фактическая урожайность", history: "По истории района", prediction: "Прогноз", difference: "Разница методов",
 };
 
-export default function DistrictMap({ rows, selected, onSelect, query, scope, metric, onMetric }: {
-  rows: DistrictRow[]; selected: string | null; onSelect: (id: string) => void;
+export default function DistrictMap({ region, fixed, rows, selected, onSelect, query, scope, metric, onMetric }: {
+  region:string; fixed?: [number,number]; rows: DistrictRow[]; selected: string | null; onSelect: (id: string) => void;
   query: string; scope: Scope; metric: MapMetric; onMetric: (metric: MapMetric) => void;
 }) {
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const groups = groupCoordinates(rows);
-  const domain = mapDomain(rows, metric);
+  const domain = fixed ?? mapDomain(rows, metric);
   const colors = signedMetric(metric) ? differenceColors : sequentialColors;
   const currentGroup = groups.find((group) => group.some((row) => row.place.id === openGroup));
   function choose(id: string) { setOpenGroup(null); onSelect(id); }
@@ -29,7 +29,7 @@ export default function DistrictMap({ rows, selected, onSelect, query, scope, me
       </select>
     </label>}
     <p className="muted map-caption">{metric === "spread" ? "Стандартное отклонение урожайности за пять лет. Нужно минимум три наблюдения." : metric === "error" ? "Средняя абсолютная ошибка по доступным наблюдениям за два сезона." : metric === "change" ? "Прогноз 2026 года минус фактическая урожайность 2025 года." : "Нажмите на район, чтобы открыть его историю и прогноз."}</p>
-    <GeoMap rows={rows} metric={metric} scope={scope} selected={selected} query={query} onSelect={onSelect} onGroup={setOpenGroup} />
+    <GeoMap region={region} fixed={domain??undefined} rows={rows} metric={metric} scope={scope} selected={selected} query={query} onSelect={onSelect} onGroup={setOpenGroup} />
     {currentGroup && <div className="map-group" role="group" aria-label="Муниципалитеты в одной точке">
       <p>В этой точке несколько муниципалитетов. Выберите территорию:</p>
       {currentGroup.map((row) => <button className="button secondary" type="button" key={row.place.id} onClick={() => choose(row.place.id)}>
@@ -38,6 +38,7 @@ export default function DistrictMap({ rows, selected, onSelect, query, scope, me
       <button type="button" className="button secondary" onClick={() => setOpenGroup(null)}>Закрыть список</button>
     </div>}
     <div className="map-legend" aria-label="Легенда карты">
+      {fixed && <p>Единая шкала за 2012–2025 годы</p>}
       <strong>{metric === "difference" ? "Модель минус история, т/га" : `${labels[metric]}, т/га`}</strong>
       {!domain ? <p>Нет данных для шкалы</p> : domain[0] === domain[1]
         ? <p><span className="legend-swatch" style={{ background: signedMetric(metric) ? "#ecefe9" : colors[0] }} /> {signedMetric(metric) ? "Нет разницы" : formatNumber(domain[0])}</p>

@@ -14,7 +14,7 @@ export default function RegionSummary({ rows, year, historical, select }: {
   const changes = rows.map(r => r.change).filter(valid);
   const delta = mean(changes);
   const label = (n:number|null) => n === null ? "—" : formatNumber(n);
-  return <section className="region-summary" aria-label="Сводка по области">
+  return <section className="region-summary" aria-label="Сводка по региону">
     <article><span>Среднее по территориям</span>
       <strong>{label(mean(values.map(r=>r.value)))} <small>т/га</small></strong>
       <small>Без весов по площади · {values.length} из {rows.length}</small></article>
@@ -24,7 +24,7 @@ export default function RegionSummary({ rows, year, historical, select }: {
     {([["Максимум",values[0]],["Минимум",values.at(-1)]] as const).map(([title,item]) =>
       <article key={title}><span>{title} · т/га</span>
         <strong>{label(item?.value ?? null)}</strong>
-        {item ? <button onClick={()=>select(item.place.id)}>{shortName(item.place.name)} ↗</button> : <small>Нет данных</small>}
+        {item ? <button onClick={()=>select(item.place.id)}>{shortName(item.place.name)} →</button> : <small>Нет данных</small>}
       </article>)}
   </section>;
 }

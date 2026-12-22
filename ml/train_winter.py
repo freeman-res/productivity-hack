@@ -88,6 +88,11 @@ def experiment(data, sites, group, crop, folder):
     bundle = wm.fit(observed, YEAR)
     bundle.update(selected=winner, category=group, crop=crop)
     joblib.dump(bundle, folder/"model.joblib", compress=2)
+    import sys
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0,str(ROOT))
+    from backend.attribution import describe
+    write_json(folder/"coefficients.json",describe(bundle))
     future[wf.REQUEST].to_parquet(folder/"requests.parquet", index=False)
     observed[wf.KEY+[TARGET]].to_parquet(folder/"history.parquet", index=False)
     forecast = rebuild(folder, sites)

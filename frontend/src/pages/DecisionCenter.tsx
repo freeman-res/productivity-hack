@@ -1,3 +1,4 @@
+import type { PlanForm } from "./PlanPage";
 import { useState } from "react";
 import { categoryLabels, type Category, type DataBundle } from "../data/types";
 import { evaluate, seasons, solve, stress, thresholds, type Farm, type Plan, type Shock } from "../utils/planner";
@@ -71,7 +72,8 @@ function Goal({farm,plan,goal,setGoal}:{farm:Farm;plan:Plan;goal:string;setGoal:
   </>;
 }
 
-export default function DecisionCenter({data,id,category,onPlace,onCategory}:{
+export default function DecisionCenter({data,id,category,onPlace,onCategory,onPlan}:{
+  onPlan:(form:PlanForm)=>void;
   data:DataBundle; id:string|null; category:Category; onPlace:(id:string)=>void; onCategory:(c:Category)=>void;
 }) {
   const [values,setValues]=useState(example);
@@ -80,7 +82,11 @@ export default function DecisionCenter({data,id,category,onPlace,onCategory}:{
   const [shock,setShock]=useState(calm);
   const [applied,setApplied]=useState(false);
   const [goal,setGoal]=useState("30000000");
-  const place=data.places.find(p=>p.id===id) ?? data.places.find(p=>p.id==="70504000") ?? data.places[0];
+  const place=data.places.find(p=>p.id===id) ?? data.places.find(p=>p.id==="70504000" && category==="all") ??
+    data.places.find(p=>{
+      const local=seasons(data,p.id,category);
+      return local.season && local.history.length;
+    }) ?? data.places[0];
   const {season,history}=seasons(data,place?.id,category);
   const read=(key:keyof typeof example)=>parse(values[key]);
   const invalid=(key:keyof typeof example)=>{
@@ -110,7 +116,7 @@ export default function DecisionCenter({data,id,category,onPlace,onCategory}:{
   }
   return <div className="dc">
     <div className="page-heading"><div><h1>Центр принятия решений</h1>
-      <p>Посевная {data.manifest.forecast_year} · Тульская область · {place?.name}</p></div>
+      <p>Посевная {data.manifest.forecast_year} · {data.manifest.region} · {place?.name}</p></div>
       <button className="button secondary" disabled={!plan} onClick={()=>window.print()}>Печать / PDF</button></div>
     {base && <div className="dc-print">
       <strong>{categoryLabels[category]} · {titles[choice]} стратегия</strong>
@@ -161,6 +167,14 @@ export default function DecisionCenter({data,id,category,onPlace,onCategory}:{
             <h2>{titles[choice]} стратегия</h2>
             <p>{["Максимизирует прибыль в худшем из проверенных сезонов.","Делит площадь поровну между распределениями осторожной и доходной стратегий.","Максимизирует прибыль расчётного сезона в пределах бюджета и лимита потерь."][choice]}</p>
             <Summary farm={farm} plan={plan}/>
+            {applied ? <p>Для переноса в план хозяйства сбросьте стресс-тест. План использует исходный прогноз.</p> :
+              <button className="button" onClick={()=>onPlan({
+                district:place.id, category, total:String(farm.area), fixed:"0",
+                crops:{
+                  potato:{area:String(plan.potato),price:String(farm.price[0]),cost:String(farm.cost[0])},
+                  wheat:{area:String(plan.wheat),price:String(farm.price[1]),cost:String(farm.cost[1])},
+                },
+              })}>Перенести в план хозяйства</button>}
           </section>
         </>}
         {adjusted && base && <section className="card dc-panel" hidden={panel!==1}>

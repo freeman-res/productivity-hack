@@ -1,3 +1,5 @@
+import {Basis,Weather} from "./Weather";
+import Drought from "./Drought";
 import type { DistrictRow } from "../data/selectors";
 import { useEffect, useState } from "react";
 import type { Forecast, Actual } from "../data/types";
@@ -22,7 +24,7 @@ function ForecastRange({ forecast }: { forecast: Forecast }) {
       if (controller.signal.aborted) return;
       if (!interval) return setMessage("Недостаточно наблюдений для оценки диапазона.");
       const [low,,high] = interval.scenarios;
-      setMessage(`Ориентировочный диапазон · ${formatNumber(low.yield_t_ha)}–${formatNumber(high.yield_t_ha)} т/га. По области в 2024–2025 годах в диапазон попали ${interval.covered} из ${interval.check_n} наблюдений. Это ориентир для муниципалитета.`);
+      setMessage(`Ориентировочный диапазон · ${formatNumber(low.yield_t_ha)}–${formatNumber(high.yield_t_ha)} т/га. По региону в 2024–2025 годах в диапазон попали ${interval.covered} из ${interval.check_n} наблюдений. Это ориентир для муниципалитета.`);
     }).catch(() => {
       if (!controller.signal.aborted) setMessage("Диапазон недоступен. Проверьте подключение к серверу расчётов.");
     });
@@ -32,7 +34,7 @@ function ForecastRange({ forecast }: { forecast: Forecast }) {
 }
 
 export default function DistrictDetails({
-  year,
+  task,year,
   row,
   actuals,
   onCalculate,
@@ -40,7 +42,7 @@ export default function DistrictDetails({
   onAdd,
   onCheck,
 }: {
-  year: number;
+  task:string; year: number;
   row: DistrictRow;
   actuals: Actual[];
   onCalculate: () => void;
@@ -75,7 +77,7 @@ export default function DistrictDetails({
                 {formatNumber(f.history ?? f.prediction)} <small>т/га</small>
               </div>
 
-              <p>При отборе устойчивости выбран метод истории района</p>
+              <p>Использован прогноз по истории района</p>
             </>
           ) : (
             <div className="forecast-pair">
@@ -111,26 +113,26 @@ export default function DistrictDetails({
                   : `История: ${f.history_n} из 3 лет`}
             </span>
 
-            <span>Погодных показателей: {f.weather_n ?? "—"} из 4</span>
+            <span>Доступно погодных показателей: {f.weather_n ?? "—"} из 4</span>
           </div>
 
           {!f.id.startsWith("demo-") && f.prediction != null &&
             <ForecastRange key={[f.id, f.crop, f.category].join("-")} forecast={f} />}
           <details>
             <summary>Как получен прогноз</summary>
+            <p>Урожайность за три предыдущих сезона, т/га</p>
+            <p>{[3,2,1].map(n => {
+              const y = f.year - n;
+              return String(y) + " · " + formatNumber(actuals.find(a => a.year === y)?.actual);
+            }).join("  /  ")}</p>
 
-            <p>
-              {f.model === "history3"
-                ? "Средняя история района за три доступных года по правилам отбора модели."
-                : f.model === "delta_winter"
-                  ? "Историческая основа дополнена оценкой влияния осенне-зимней погоды."
-                  : "Метод указан в данных модели."}{" "}
-              <code>{f.model}</code>
-            </p>
+            <Basis f={f} actuals={actuals}/>
           </details>
         </>
       )}
 
+      {!row.place.id.startsWith("demo-")&&<Weather task={task} id={row.place.id} year={year} f={f}/>}
+      <Drought place={row.place} year={year} />
       <div className="actions">
         {f && !f.id.startsWith("demo-") && <button className="button" onClick={onCalculate}>Рассчитать сбор и доход</button>}
         <button className="button secondary" onClick={onAdd}>

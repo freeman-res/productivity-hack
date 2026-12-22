@@ -36,10 +36,17 @@ function validateRows(
   }
 }
 
-export async function loadData(signal?: AbortSignal): Promise<DataBundle> {
+export async function loadData(signal?: AbortSignal, region = "TUL"): Promise<DataBundle> {
   const names = ["manifest", "places", "forecast", "actuals", "check"] as const;
 
-  const values = await Promise.all(
+  let regional: RecordData | undefined;
+  if (region !== "TUL") {
+    if (!/^[A-Z]{2,3}$/.test(region)) throw Error("Некорректный регион");
+    const response = await fetch("/data/regions/"+region+".json", { signal });
+    if (!response.ok) throw Error("Данные региона недоступны");
+    regional = await response.json();
+  }
+  const values = regional ? names.map(name => regional![name]) : await Promise.all(
     names.map(async (name) => {
       const response = await fetch(
         `${import.meta.env.BASE_URL}data/${name}.json`,

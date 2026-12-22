@@ -1,3 +1,4 @@
+import {WeatherCheck} from "../components/Weather";
 import type { Check, Mode } from "../data/types";
 
 import {
@@ -14,7 +15,7 @@ import CheckChart from "../components/CheckChart";
 export type Period = "both" | "2024" | "2025";
 
 export default function CheckPage({
-  scope, real,
+  scope, real, region,
   rows,
   detail,
   selectedId,
@@ -33,6 +34,7 @@ export default function CheckPage({
 }: {
   scope: { crop: string; category: string };
   real: boolean;
+  region: string;
   rows: Check[];
   detail: Check[];
   selectedId: string | null;
@@ -100,7 +102,7 @@ export default function CheckPage({
 
       <div className="stack">
         <section className="card">
-          <h2>Результаты по Тульской области</h2>
+          <h2>Результаты · {region}</h2>
 
           <p className="muted">
             Для MAE и WAPE лучше меньшее значение. Чем ближе R² к единице, тем точнее прогноз. При постоянном факте R² не определён. Прогноз ({[...new Set(rows.map(r => r.model))].join(", ") || "нет данных"}) и история сопоставлены на общих
@@ -159,7 +161,7 @@ export default function CheckPage({
         </section>
 
         {!!models.length && mode === "normal" && <section className="card">
-          <h2>Сравнение моделей по области</h2>
+          <h2>Сравнение моделей по региону</h2>
           <div className="table-scroll"><table>
             <thead><tr><th>Метод</th><th>MAE, т/га</th><th>WAPE, %</th><th>Наблюдений</th></tr></thead>
             <tbody>{models.map(r => <tr key={r.model}>
@@ -169,11 +171,12 @@ export default function CheckPage({
           </table></div>
           <p className="muted">Метод выбран по данным 2016–2023 годов до проверки на сезонах 2024–2025.</p>
         </section>}
+        {real && mode==="normal" && <WeatherCheck task={scope.category+"_"+scope.crop} period={period}/>}
         <CheckChart rows={detail.filter((row) => row.id === selectedId)} mode={mode} />
 
         <section className="card">
           <h2>Детализация по муниципалитетам</h2>
-          {selectedId && <p className="notice">Выбран район: {selectedName ?? selectedId}. Сводка выше относится ко всей области. <button className="button secondary" type="button" onClick={onClearDistrict}>Показать все районы</button></p>}
+          {selectedId && <p className="notice">Выбран район: {selectedName ?? selectedId}. Сводка выше относится ко всему региону. <button className="button secondary" type="button" onClick={onClearDistrict}>Показать все районы</button></p>}
 
           <div className="toolbar">
             <DistrictSearch value={query} onChange={onQuery} />

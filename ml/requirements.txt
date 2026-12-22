@@ -10,3 +10,4 @@ pyshp
 requests
 xlrd
 openpyxl
+netCDF4>=1.6

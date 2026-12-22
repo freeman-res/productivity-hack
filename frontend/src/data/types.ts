@@ -19,6 +19,8 @@ export interface Place {
 }
 
 export interface Forecast {
+  terms?:Record<string,number>|null;
+  weather?:WeatherRecord;
   id: string;
   category: Category;
   crop: Crop;
@@ -70,3 +72,14 @@ export const categoryLabels: Record<Category, string> = {
   org: "Сельхозорганизации",
   farm: "КФХ и ИП",
 };
+
+export interface WeatherRecord {
+  station?:string;
+  provider?:string;
+  distance_km?:number;
+  autumn_mm:number;
+  winter_mm:number;
+  frost_days:number;
+  march_anomaly_c:number|null;
+  march_years:number|null;
+}

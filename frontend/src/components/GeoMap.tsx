@@ -15,11 +15,12 @@ type Municipalities = FeatureCollection<Geometry, { id: string | null; district:
 type Regions = FeatureCollection<Geometry, RegionProperties>;
 const tulaView: L.LatLngBoundsExpression = [[53.08, 35.75], [54.88, 38.97]];
 
-export default function GeoMap({ rows, metric, scope, selected, query, onSelect, onGroup }: {
-  rows: DistrictRow[]; metric: MapMetric; scope: Scope; selected: string | null;
+export default function GeoMap({ region, fixed, rows, metric, scope, selected, query, onSelect, onGroup }: {
+  region:string; fixed?: [number,number]; rows: DistrictRow[]; metric: MapMetric; scope: Scope; selected: string | null;
   query: string; onSelect: (id: string) => void; onGroup: (id: string) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
+  const view = useRef<L.LatLngBoundsExpression>(tulaView);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
   const [areas, setAreas] = useState<Municipalities>();
@@ -30,9 +31,9 @@ export default function GeoMap({ rows, metric, scope, selected, query, onSelect,
 
   useEffect(() => {
     if (!container.current) return;
-    const map = L.map(container.current, { zoomControl: false, minZoom: 2, maxZoom: 12, zoomSnap: 0.1, worldCopyJump: true });
+    const map = L.map(container.current, { zoomControl: false, minZoom: 2, maxZoom: 12, zoomSnap: 0.1, worldCopyJump: false });
     L.control.zoom({ position: "bottomright", zoomInTitle: "Приблизить", zoomOutTitle: "Отдалить" }).addTo(map);
-    map.fitBounds(tulaView, { padding: [20, 20] });
+    map.fitBounds(view.current, { padding: [20, 20] });
     map.attributionControl.setPrefix(false);
     map.attributionControl.addAttribution('© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · geoBoundaries (2017)');
     const markerLayer = L.layerGroup().addTo(map);
@@ -40,20 +41,24 @@ export default function GeoMap({ rows, metric, scope, selected, query, onSelect,
     layerRef.current = markerLayer;
     const observer = new ResizeObserver(() => {
       map.invalidateSize();
-      if (map.getSize().x > 0) map.fitBounds(tulaView, {padding:[18,18],animate:false});
+      if (map.getSize().x > 0) map.fitBounds(view.current, {padding:[18,18],animate:false});
     });
     observer.observe(container.current);
     setReady(true);
     const controller = new AbortController();
-    fetch(`${import.meta.env.BASE_URL}maps/tula.geojson`, {signal: controller.signal})
+    fetch(region==="TUL" ? `${import.meta.env.BASE_URL}maps/tula.geojson` : "/data/regions/"+region+".geojson", {signal: controller.signal})
       .then(async response => {
         if (!response.ok) throw Error();
         const polygons: Municipalities = await response.json();
         if (!polygons.features?.length) throw Error();
-        if (!controller.signal.aborted) setAreas(polygons);
+        if (!controller.signal.aborted) {
+          view.current = L.geoJSON(polygons).getBounds();
+          map.fitBounds(view.current,{padding:[22,22],animate:false});
+          setAreas(polygons);
+        }
       })
       .catch(() => { if (!controller.signal.aborted) setError("Нет границ районов, показаны точки"); });
-    fetch(`${import.meta.env.BASE_URL}maps/russia-regions.geojson`, { signal: controller.signal })
+    if(region==="TUL") fetch(`${import.meta.env.BASE_URL}maps/russia-regions.geojson`, { signal: controller.signal })
       .then((response) => { if (!response.ok) throw new Error("Карта регионов недоступна"); return response.json() as Promise<Regions>; })
       .then((data) => {
         if (controller.signal.aborted) return;
@@ -64,7 +69,7 @@ export default function GeoMap({ rows, metric, scope, selected, query, onSelect,
             : { color: "#b7c9ba", weight: 1, fillColor: "#dce8d8", fillOpacity: 0.65 },
           onEachFeature(feature, layer) {
             const label = document.createElement("span");
-            label.textContent = feature.properties.shapeISO === "RU-TUL" ? "Тульская область" : `${feature.properties.shapeName} · Нет данных`;
+            label.textContent = feature.properties.shapeISO === "RU-TUL" ? "Тульская область" : feature.properties.shapeName;
             layer.bindTooltip(label, { sticky: true });
           },
         }).addTo(map).bringToBack();
@@ -74,13 +79,13 @@ export default function GeoMap({ rows, metric, scope, selected, query, onSelect,
         if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Ошибка загрузки карты");
       });
     return () => { observer.disconnect(); controller.abort(); map.remove(); mapRef.current = null; layerRef.current = null; };
-  }, []);
+  }, [region]);
 
   useEffect(() => {
     const markers = layerRef.current;
     if (!ready || !markers) return;
     markers.clearLayers();
-    const domain = mapDomain(rows, metric);
+    const domain = fixed ?? mapDomain(rows, metric);
     const palette = signedMetric(metric) ? differenceColors : sequentialColors;
     const map = mapRef.current!;
     const captions: { center:L.LatLng; name:string; number:string; priority:boolean }[] = [];
@@ -195,7 +200,7 @@ export default function GeoMap({ rows, metric, scope, selected, query, onSelect,
     drawLabels();
     map.on("zoomend resize",drawLabels);
     return () => { map.off("zoomend resize",drawLabels); };
-  }, [areas, ready, rows, metric, scope, selected, query, onSelect, onGroup, showLabels]);
+  }, [fixed, areas, ready, rows, metric, scope, selected, query, onSelect, onGroup, showLabels]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -210,7 +215,7 @@ export default function GeoMap({ rows, metric, scope, selected, query, onSelect,
       <button onClick={()=>setExpanded(!expanded)}>{expanded ? "Свернуть" : "На весь экран"}</button>
     </div>
     <div ref={container} className="geo-map" aria-label="Интерактивная карта регионов России и муниципалитетов" />
-    <button type="button" className="map-reset" onClick={() => mapRef.current?.fitBounds(tulaView, { padding: [20, 20] })}>⌖ <span>Тульская область</span></button>
+    <button type="button" className="map-reset" onClick={() => mapRef.current?.fitBounds(view.current, { padding: [20, 20] })}>⌖ <span>Весь регион</span></button>
     {error && <p className="map-error" role="alert">{error}. Список муниципалитетов доступен рядом.</p>}
   </div>;
 }

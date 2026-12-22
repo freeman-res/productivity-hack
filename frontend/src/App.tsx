@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import DecisionCenter from "./pages/DecisionCenter";
+import PlanPage, { type PlanForm } from "./pages/PlanPage";
 import Layout from "./components/Layout";
 
 import { loadData } from "./data/loadData";
@@ -36,7 +37,9 @@ import {
 import { matchesSearch } from "./utils/search";
 import { downloadCsv } from "./utils/exportCsv";
 
+import Country, {type Atlas} from "./components/Country";
 import "./App.css";
+import "./country.css";
 
 const demo = demoData();
 
@@ -45,6 +48,8 @@ function initial() {
   const tab = p.get("tab");
 
   return {
+    region:p.get("region") || "TUL",
+    country:p.get("view")==="country" || (!p.has("region") && !p.has("district") && !p.has("year") && !tab),
     section: sections.find((s) => s.id === tab)?.id ?? "overview",
 
     crop: p.get("crop") === "wheat" ? ("wheat" as const) : ("potato" as const),
@@ -74,6 +79,11 @@ function initial() {
 export default function App() {
   const [start] = useState(initial);
 
+  const [region,setRegion] = useState(start.region);
+  const [country,setCountry] = useState(start.country);
+  const [atlas,setAtlas] = useState<Atlas>();
+  const [mapError,setMapError] = useState(false);
+  const [planDraft, setPlanDraft] = useState<PlanForm>();
   const [section, setSection] = useState<Section>(start.section);
   const [crop, setCrop] = useState<Crop>(start.crop);
   const [category, setCategory] = useState<Category>(start.category);
@@ -91,6 +101,7 @@ export default function App() {
   const [period, setPeriod] = useState<Period>(start.period);
   const [mode, setMode] = useState<Mode>(start.mode);
   const [metric, setMetric] = useState<MapMetric>(start.metric);
+  const autoStep = useRef(false);
   const historyReady = useRef(false);
   const restoring = useRef(false);
 
@@ -116,11 +127,33 @@ export default function App() {
     return () => window.removeEventListener("message", resize);
   }, []);
 
+  const nationwide = country && section==="overview" && !isDemo && !mapError;
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch("/data/regions/index.json",{signal:controller.signal})
+      .then(r=>{if(!r.ok) throw Error();return r.json()})
+      .then(a=>{if(!controller.signal.aborted) setAtlas(a)})
+      .catch(()=>{if(!controller.signal.aborted) setMapError(true)});
+    return ()=>controller.abort();
+  },[]);
+  function changeRegion(code:string) {
+    setPlanDraft(undefined);
+    if(code==="RU"){
+      setCountry(true); setSection("overview");
+      return;
+    }
+    setCountry(false);
+    if(code!==region) setReal(null);
+    setError(""); setRegion(code); setYear(2026);
+    setSelected(null); setCheckDistrict(null); setIds([]);
+    setQuery(""); setCheckQuery(""); setMessage("");
+    setSort("name"); setDescending(false);
+  }
   // Загрузка локальных JSON-файлов
   useEffect(() => {
     const controller = new AbortController();
 
-    loadData(controller.signal)
+    loadData(controller.signal,region)
       .then((result) => {
         if (!controller.signal.aborted) {
           setReal(result);
@@ -136,13 +169,13 @@ export default function App() {
       });
 
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt,region]);
 
   // Сохранение состояния приложения в URL
   useEffect(() => {
     const p = new URLSearchParams({
       year: String(year),
-      tab: section,
+      tab: section, region,
       crop,
       category,
       period,
@@ -150,6 +183,7 @@ export default function App() {
       metric,
     });
 
+    if (nationwide) p.set("view","country");
     if (selected) p.set("district", selected);
     if (checkDistrict) p.set("check_district", checkDistrict);
     if (ids.length) p.set("compare", ids.join(","));
@@ -158,18 +192,21 @@ export default function App() {
     const url = location.pathname + "?" + p.toString() + location.hash;
     if (restoring.current) {
       restoring.current = false;
-    } else if (!historyReady.current) {
+    } else if (!historyReady.current || autoStep.current) {
+      autoStep.current = false;
       history.replaceState(null, "", url);
     } else if (url !== location.pathname + location.search + location.hash) {
       history.pushState(null, "", url);
     }
     historyReady.current = true;
-  }, [year, section, crop, category, selected, checkDistrict, ids, isDemo, period, mode, metric]);
+  }, [year, section, region, nationwide, crop, category, selected, checkDistrict, ids, isDemo, period, mode, metric]);
 
   useEffect(() => {
     function restore() {
       const next = initial();
       restoring.current = true;
+      if(next.region!==region) {setReal(null);setError("");}
+      setRegion(next.region);setCountry(next.country);
       setYear(next.year); setSection(next.section); setCrop(next.crop); setCategory(next.category);
       setSelected(next.selected); setIds(next.ids); setDemo(next.demo);
       setPeriod(next.period); setMode(next.mode); setMetric(next.metric);
@@ -177,7 +214,7 @@ export default function App() {
     }
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, []);
+  }, [region]);
 
   const data = isDemo ? demo : real?.forecast.length ? real : null;
   const scope = { crop, category };
@@ -255,6 +292,7 @@ export default function App() {
 
   // Сброс фильтров
   function reset() {
+    setCountry(true);
     setCrop("potato");
     setCategory("all");
     setSelected(null);
@@ -310,7 +348,7 @@ export default function App() {
     const prefix = isDemo ? "demo_" : "";
 
     if (historical) {
-      downloadCsv(prefix + `tula_${crop}_${category}_${season}_actual.csv`,
+      downloadCsv(prefix + `${region}_${crop}_${category}_${season}_actual.csv`,
         ["oktmo_stable", "Категория", "Культура", "Год", "Дата расчёта", "Муниципалитет", "Факт, т/га"],
         overview.map(r => ({ ...meta(r.place.id, season, null, "normal"), Муниципалитет: r.place.name, "Факт, т/га": r.actual })));
     } else if (section === "check") {
@@ -335,7 +373,7 @@ export default function App() {
 
       downloadCsv(
         prefix +
-          `tula_${crop}_${category}_check_${period === "both" ? "2024-2025" : period}.csv`,
+          `${region}_${crop}_${category}_check_${period === "both" ? "2024-2025" : period}.csv`,
         [
           ...common,
           "Факт, т/га",
@@ -371,7 +409,7 @@ export default function App() {
 
       downloadCsv(
         prefix +
-          `tula_${crop}_${category}_${data.manifest.forecast_year}${section === "comparison" ? "_compare" : ""}.csv`,
+          `${region}_${crop}_${category}_${data.manifest.forecast_year}${section === "comparison" ? "_compare" : ""}.csv`,
         [
           ...common,
           "Разница, т/га",
@@ -388,13 +426,26 @@ export default function App() {
     <Layout
       active={section}
       onChange={(s) => {
+        if(s!=="overview") setCountry(false);
+        if(s!=="plan") setPlanDraft(undefined);
         setSection(s);
         setMessage("");
       }}
     >
-      {section !== "calculators" && section !== "decisions" && data && <div className="print-heading">Тульская область · {cropLabels[crop]} · {categoryLabels[category]} · {section === "check" ? (period === "both" ? "2024–2025" : period) : section === "overview" ? season : "2026"} · {new Date().toLocaleDateString("ru-RU")}</div>}
-      {section !== "calculators" && section !== "decisions" && <div className="toolbar global-toolbar">
-        {section === "overview" && <label className="control-label">Год
+      {mapError && !isDemo && <p className="notice">Карта регионов недоступна. Проверьте запуск сервера.</p>}
+      {atlas && !isDemo && <div className="region-switch">
+        <button className="button secondary" onClick={()=>changeRegion("RU")} aria-pressed={nationwide}>Карта России</button>
+        <label className="control-label">Регион
+          <select aria-label="Регион" value={nationwide?"RU":region} onChange={e=>changeRegion(e.target.value)}>
+            <option value="RU">Все регионы</option>
+            {atlas.regions.map(r=><option key={r.code} value={r.code}>{r.name}</option>)}
+          </select>
+        </label>
+        {!nationwide && <span>{atlas.regions.find(r=>r.code===region)?.count} муниципалитетов</span>}
+      </div>}
+      {section !== "calculators" && section !== "plan" && section !== "decisions" && data && <div className="print-heading">{nationwide?"Россия":data.manifest.region} · {cropLabels[crop]} · {categoryLabels[category]} · {section === "check" ? (period === "both" ? "2024–2025" : period) : section === "overview" ? season : "2026"} · {new Date().toLocaleDateString("ru-RU")}</div>}
+      {section !== "calculators" && section !== "plan" && section !== "decisions" && <div className="toolbar global-toolbar">
+        {section === "overview" && !nationwide && <label className="control-label">Год
           <select aria-label="Год" value={season} onChange={e => { setYear(Number(e.target.value)); setSort("name"); setDescending(false); }}>
             {years.map(y => <option key={y} value={y}>{y} · {y === 2026 ? "прогноз" : "факт"}</option>)}
           </select>
@@ -458,7 +509,7 @@ export default function App() {
         </div>
       )}
 
-      {!real && !data && !error && <p role="status">Загрузка данных…</p>}
+      {!nationwide && !real && !data && !error && <p role="status">Загрузка данных…</p>}
 
       {!isDemo && error && (
         <div className="notice" role="alert">
@@ -484,16 +535,15 @@ export default function App() {
         </div>
       )}
 
-      {data && <div hidden={section !== "decisions"}>{isDemo
-        ? <p className="notice">Для подбора стратегии нужны реальные прогнозы. <button className="button" onClick={()=>{setDemo(false);setSelected(null);setIds([])}}>Выйти из демо</button></p>
-        : <DecisionCenter data={data} id={selected} category={category} onPlace={setSelected} onCategory={setCategory}/>}</div>}
-      {data && section === "overview" && (
-        <OverviewPage
+      {nationwide && (atlas?<Country atlas={atlas} scope={scope} open={changeRegion}/>:<p role="status">Загрузка карты…</p>)}
+      {!nationwide && data && section === "overview" && (
+        <OverviewPage key={region} region={region}
           data={data}
           scope={scope}
           rows={overview}
           mapRows={mapRows}
           year={season}
+          onYear={(y,auto=false)=>{ autoStep.current=auto && y!==season; setYear(y); setSort("name");setDescending(false); }}
           metric={metric}
           onMetric={setMetric}
           selected={selected}
@@ -539,7 +589,7 @@ export default function App() {
       {data && section === "check" && (
         <CheckPage
           scope={scope}
-          real={!isDemo}
+          real={!isDemo && region==="TUL"} region={data.manifest.region}
           rows={checkRows}
           detail={detail}
           selectedId={checkDistrict}
@@ -558,10 +608,17 @@ export default function App() {
         />
       )}
 
+      {data && <div hidden={section !== "decisions"}>{isDemo
+        ? <p className="notice">Для подбора стратегии нужны реальные прогнозы. <button className="button" onClick={()=>{setDemo(false);setSelected(null);setIds([])}}>Выйти из демо</button></p>
+        : <DecisionCenter key={region} data={data} id={selected} category={category}
+            onPlace={setSelected} onCategory={setCategory}
+            onPlan={form=>{setPlanDraft(form);setSelected(form.district);setSection("plan");window.scrollTo(0,0)}}/>}</div>}
+      {data && section === "plan" && (isDemo ? <p className="notice">Для плана нужны реальные прогнозы.</p> :
+        <PlanPage key={region} initialForm={planDraft && planDraft.district===selected && planDraft.category===category ? planDraft : undefined} data={data} district={selected} category={category}/>)}
       {data && section === "about" && <AboutPage manifest={data.manifest} rows={data.check.filter(r => r.crop === crop && r.category === category)} />}
       {data && section === "calculators" && (isDemo || !data.forecast.length ?
         <p className="notice">Калькуляторам нужен реальный прогноз на 2026 год. Откройте обзор с подключёнными результатами обучения.</p> :
-        <iframe className="calculators-frame" title="Калькуляторы хозяйства" src={`/calculators/?crop=${crop}&category=${category}&district=${encodeURIComponent(selected ?? "")}&embedded=1`} />)}
+        <iframe className="calculators-frame" title="Калькуляторы хозяйства" src={`/calculators/?region=${region}&crop=${crop}&category=${category}&district=${encodeURIComponent(selected ?? "")}&embedded=1`} />)}
     </Layout>
   );
 }

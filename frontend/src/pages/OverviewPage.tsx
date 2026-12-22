@@ -8,14 +8,15 @@ import { difference } from "../utils/metrics";
 
 import DistrictSearch from "../components/DistrictSearch";
 import RegionSummary from "../components/RegionSummary";
+import Timeline from "../components/Timeline";
 import DistrictMap from "../components/DistrictMap";
 import DistrictDetails from "../components/DistrictDetails";
 
 export default function OverviewPage({
-  data,
+  data, region,
   scope,
   rows,
-  year,
+  year,onYear,
   mapRows,
   metric,
   onMetric,
@@ -32,10 +33,10 @@ export default function OverviewPage({
   onCheck,
   onExport,
 }: {
-  data: DataBundle;
+  data: DataBundle; region:string;
   scope: Scope;
   rows: DistrictRow[];
-  year: number;
+  year: number; onYear:(y:number,auto?:boolean)=>void;
   mapRows: DistrictRow[];
   metric: MapMetric;
   onMetric: (value: MapMetric) => void;
@@ -63,6 +64,9 @@ export default function OverviewPage({
   }
 
 
+  const values=data.actuals.filter(a=>a.category===scope.category&&a.crop===scope.crop&&a.year>=2012&&a.year<=2025)
+    .flatMap(a=>a.actual===null?[]:[a.actual]);
+  const fixed:[number,number]|undefined=values.length?[Math.min(...values),Math.max(...values)]:undefined;
   const row = mapRows.find(r => r.place.id === selected);
 
   return (
@@ -86,12 +90,14 @@ export default function OverviewPage({
       </div>
       <div className="overview-grid">
         <div className={mobileView === "map" ? "overview-map" : "overview-map mobile-hidden"}>
-          <DistrictMap rows={mapRows} selected={selected} onSelect={choose} query={query} scope={scope} metric={historical ? "actual" : metric} onMetric={onMetric} />
+          {fixed && !data.places[0]?.id.startsWith("demo-") && <Timeline year={year} onYear={onYear}/>}
+          <DistrictMap region={region} fixed={historical?fixed:undefined} rows={mapRows} selected={selected} onSelect={choose} query={query} scope={scope} metric={historical ? "actual" : metric} onMetric={onMetric} />
         </div>
 
         <div className={mobileView === "list" || row ? "overview-list" : "overview-list mobile-hidden"}>
         {row && (
           <DistrictDetails
+            task={scope.category+"_"+scope.crop}
             year={year}
             row={row}
             actuals={data.actuals.filter(

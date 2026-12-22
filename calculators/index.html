@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Калькуляторы хозяйства · Тульская область</title>
+  <title>Калькуляторы хозяйства</title>
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/calculators/style.css">
   <script type="module" src="/calculators/page.js"></script>
@@ -11,7 +11,7 @@
 <body>
 <header><div class="wrap head">
   <a id="back" href="/">← К прогнозам</a>
-  <span>Тульская область <b> / </b> 2026</span>
+  <span id="regionTitle"></span>
 </div></header>
 <main class="wrap">
   <div class="title"><h1>Планирование урожая</h1><button id="print" disabled>Отчёт / PDF</button></div>
@@ -25,6 +25,7 @@
     <div class="layout">
       <form class="card inputs">
         <div class="row"><h2>Параметры</h2><button class="text" type="reset">Сбросить</button></div>
+        <label id="regionLabel">Регион<select id="region"></select></label>
         <label>Муниципалитет<select id="district"></select></label>
         <label>Культура<select id="crop"><option value="wheat">Яровая пшеница</option><option value="potato">Картофель</option></select></label>
         <label>Категория хозяйств<select id="category"><option value="all">Все хозяйства</option><option value="org">Сельхозорганизации</option><option value="farm">КФХ и ИП</option></select></label>
